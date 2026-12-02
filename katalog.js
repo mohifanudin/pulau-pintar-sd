@@ -4,7 +4,15 @@ function materialList(){
   const extra=[globalThis.kurikulumSD,globalThis.kurikulumSMP,globalThis.kurikulumSMA,globalThis.pendalamanIslam,globalThis.kurikulumSMK].filter(Array.isArray).flat();
   const arab=(globalThis.materiBahasaArab||[]).map(t=>t.grade<11&&t.chapter===2?{...t,chapter:1}:t);
   return existing.concat(extra.map(extendIslamTopic),pendalamanMatematika(globalThis.kurikulumSMA||[]),
-    arab,globalThis.materiQuran||[],globalThis.paiMenengahBaru||[]).map(lengkapiBab).concat(babMatematikaEnam);
+    arab,globalThis.materiQuran||[],globalThis.paiMenengahBaru||[]).map(lengkapiBab).concat(babMatematikaEnam).map(t=>{
+    const expand=t.grade<=6?globalThis.misiDasar:globalThis.misiMenengah;
+    const misi=expand?expand(t):[];
+    const listen=t.practiceSound;
+    const recording=listen?[{type:"single",level:2,skill:"Menyimak tuturan",prompt:listen.prompt,options:listen.options,answer:[0],why:listen.why,audio:listen.audio,transcript:listen.text,speaker:listen.speaker}]:[];
+    const additions=misi.concat(recording);
+    const skills=[...new Set([...t.skills,...additions.map(q=>q.skill).filter(Boolean)])];
+    return {...t,skills,beforeMissions:t.questions.length,questions:t.questions.concat(additions)};
+  });
 }
 function lengkapiBab(t){
   if(islamSubjects.includes(t.subject))return t;
@@ -49,14 +57,13 @@ function gradeSelect(){
   return '<label class="pick-grade">Kelas<select data-school-grade>'+[[1,6],[7,9],[10,12]].map(([start,end])=>
     '<optgroup label="'+schoolStage(start)+'">'+Array.from({length:end-start+1},(_,i)=>{const n=start+i;return '<option value="'+n+'" '+(grade===n?'selected':'')+'>'+schoolStage(n)+' · Kelas '+n+'</option>';}).join('')+'</optgroup>').join('')+'</select></label>';
 }
-function groupIcon(name){
-  if(/matematika|fisika|kimia|ekonomi/i.test(name))return '∑';
-  if(/seni|musik|tari|teater/i.test(name))return '♪';
-  if(/bahasa/i.test(name))return 'Aa';
-  if(/informatika|koding/i.test(name))return '{ }';
-  if(/agama|kepercayaan/i.test(name))return '✧';
-  return '✦';
-}
+const subjectArt=[
+  [/matematika/i,'hitung','mint'],[/bahasa indonesia/i,'buku','pink'],[/pancasila/i,'bendera','sky'],[/arab/i,'bahasa','aqua'],[/qur|hadis/i,'quran','mint'],[/agama islam/i,'agama','lilac'],
+  [/inggris|mandarin|jepang|korea|jerman|prancis|bahasa/i,'bahasa','lilac'],[/informatika|koding|perangkat lunak/i,'kode','sky'],[/tari/i,'tari','pink'],[/musik/i,'musik','lilac'],[/teater/i,'teater','aqua'],[/seni|prakarya|desain/i,'seni','peach'],[/olahraga|jasmani/i,'olahraga','mint'],[/kimia/i,'kimia','pink'],[/geografi|sosial|sosiologi|antropologi/i,'geografi','sky'],[/muatan lokal/i,'geografi','aqua'],[/sejarah/i,'sejarah','peach'],[/biologi|pertanian/i,'biologi','mint'],[/ekonomi|akuntansi/i,'ekonomi','peach'],[/fisika|alam/i,'sains','aqua'],[/smk/i,'teknik','lilac']
+];
+function artFor(title){const hit=subjectArt.find(([pattern])=>pattern.test(title));return hit?hit.slice(1):['buku','sky'];}
+function clay(name,css=''){return '<img class="clay '+css+'" src="'+(name==='bendera'?'bendera.webp':'lencana/'+name+'.webp')+'" alt="" decoding="async">';}
+function sprite(name){return '<span aria-hidden="true" class="toy toy-'+name+'"></span>';}
 let subjectFilter='Semua', subjectSearch='';
 function subjectCards(){
   const byTitle=new Map();
@@ -65,25 +72,19 @@ function subjectCards(){
     byTitle.get(t.subject).push(t);
   }
   const rows=[...byTitle].filter(([name,items])=>(subjectFilter==='Semua'||subjectGroup(items[0])===subjectFilter)&&name.toLocaleLowerCase('id').includes(subjectSearch.toLocaleLowerCase('id').trim()));
-  const label=rows.length+' pelajaran';
-  return '<p class="meta found-count" role="status">'+label+'</p><div class="course-grid">'+rows.map(([title,items])=>{
-    const id=subjectId(title), count=items.reduce((a,t)=>a+t.questions.length,0);
-    const art=id==='bahasa'?'buku.webp':id==='pancasila'?'bendera.webp':'';
-    return '<a class="course" href="'+subjectHref({id})+'"><span class="course-icon" aria-hidden="true">'+(art?'<img src="'+art+'" alt="">':groupIcon(title))+'</span>'+
-      '<span><b>'+esc(title)+'</b><small>'+items.length+' materi · '+count+' soal'+(items[0].optional?' · Pilihan':'')+'</small></span></a>';
-  }).join('')+'</div>'+(rows.length?'':'<p>Belum ada pelajaran yang cocok. Coba kata lain atau pilih Semua.</p>');
+  return '<p class="sr-only" role="status">'+rows.length+' pelajaran ditemukan</p><div class="course-grid">'+rows.map(([title,items])=>{
+    const id=subjectId(title),count=items.reduce((a,t)=>a+t.questions.length,0),[art,tint]=artFor(title);
+    return '<a class="course tone-'+tint+'" href="'+subjectHref({id})+'"><span class="course-icon" aria-hidden="true">'+clay(art)+'</span><span><b>'+esc(title)+'</b><small>'+items.length+' materi · '+count+' soal</small></span></a>';
+  }).join('')+'</div>'+(rows.length?'':'<p class="empty">Belum menemukan pelajarannya? Coba kata lain atau pilih Semua.</p>');
 }
 function home(){
-  const stage=schoolStage(grade), groups=[...new Set(availableTopics().map(subjectGroup))];
+  const groups=[...new Set(availableTopics().map(subjectGroup))];
   if(subjectFilter!=='Semua'&&!groups.includes(subjectFilter))subjectFilter='Semua';
-  main.innerHTML='<section class="hero"><div class="hero-copy"><span class="chip">'+icon('flag')+' SD · SMP · SMA/SMK</span><h1>Petualangan <br><em>Pulau Pintar</em></h1><p>Pilih kelasmu, pelajari materi, lalu coba tiga level tantangan.</p></div><span class="hero-sticker" aria-hidden="true">✦</span><img class="island" src="pulau.webp" alt="Bintang kecil membaca buku di pulau."></section>'+
-    '<div class="catalog-layout"><aside class="study-controls"><h2>Pilihan belajar</h2>'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+
-    '<div class="identity-summary"><strong>'+esc(player?player.name:'Bermain sebagai tamu')+'</strong><a href="#pemain">'+(player?'Kelola pemain':'Isi nama pemain')+'</a></div>'+
-    '<a class="study-link" href="#daftar-bab">'+icon('book')+' Daftar bab dan soal</a><a class="study-link" href="#islam">'+icon('book')+' Ruang belajar Islam</a><a class="study-link" href="#daerah">'+icon('map')+' Jelajah daerah Indonesia</a><a class="study-link" href="#buku">'+icon('book')+' Buku resmi kelas '+grade+'</a>'+
-    '<a class="study-link" href="#bab/'+grade+'/'+semester+'/kuis-campuran/1">'+icon('star')+' Kuis campuran</a></aside>'+
-    '<section><div class="section-top"><h2>Mau belajar apa?</h2><small>'+stage+' · Kelas '+grade+' · Semester '+semester+'</small></div>'+
-    '<label class="sr-only" for="filter-subject">Cari pelajaran</label><input type="search" id="filter-subject" class="search-box" placeholder="Cari pelajaran…" value="'+esc(subjectSearch)+'">'+
-    '<div class="filter-chips">'+['Semua',...groups].map(g=>'<button type="button" data-filter="'+esc(g)+'" aria-pressed="'+(g===subjectFilter)+'">'+esc(g)+'</button>').join('')+'</div><div id="course-results">'+subjectCards()+'</div></section></div>';
+  const mixed='#bab/'+grade+'/'+semester+'/kuis-campuran/1';
+  main.innerHTML='<section class="launch-hero"><div class="launch-copy"><div class="orbit-chip">'+clay('roket')+' Arena kuis</div><h1>Main kuis,<br><em>raih bintang!</em></h1><p>Pecahkan teka-teki pelajaranmu atau coba kejutan dari beberapa pelajaran sekaligus.</p><div class="launch-actions"><button class="bigbtn" data-catalog>Pilih pelajaran</button><a class="mix-btn" href="#game">'+clay('game')+' Taman Game</a></div></div><div class="launch-picture"><img src="misi-angkasa.webp" alt="Maskot Pulau Pintar meluncur bersama dua bintang dengan roket koral." fetchpriority="high"></div></section>'+
+    '<section id="pilihan-pelajaran" class="catalog-section" aria-labelledby="catalog-title"><div class="catalog-top"><div><h2 tabindex="-1" id="catalog-title">Pilih pelajaran</h2><p>'+schoolStage(grade)+' · Kelas '+grade+' · Semester '+semester+'</p></div><div class="catalog-pickers">'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+'</div></div>'+
+    '<div class="catalog-tools"><div class="filter-chips">'+['Semua',...groups].map(g=>'<button type="button" data-filter="'+esc(g)+'" aria-pressed="'+(g===subjectFilter)+'">'+esc(g)+'</button>').join('')+'</div><label class="search-wrap"><span class="sr-only">Cari pelajaran</span>'+icon('search')+'<input type="search" id="filter-subject" class="search-box" placeholder="Cari pelajaran" value="'+esc(subjectSearch)+'"></label></div><div id="course-results">'+subjectCards()+'</div></section>'+
+    '<section class="more-places"><h2>Jelajah lainnya</h2><div class="portal-grid">'+[[mixed,'cup','Kuis campuran'],['#daftar-bab','book','Daftar bab dan soal'],['#islam','pack','Ruang belajar Islam'],['#daerah','planet','Jelajah daerah Indonesia']].map(([url,art,name])=>'<a href="'+url+'">'+sprite(art)+name+'</a>').join('')+'</div></section>';
 }
 let bookSearch='', bookKind='Semua';
 function booksForGrade(){
@@ -111,20 +112,28 @@ function makeMixed(all){
     if(!eligible.length)continue;
     const skills=[...new Set(eligible.map(t=>t.subject))];
     // Saved mixed rounds reference question indices. Keep the previous bank in front.
-    const previous=[], added=[];
+    const previous=[], added=[], missions=[];
     for(const t of eligible)t.questions.forEach((q,i)=>{
-      const bank=i<(t.previousCount??t.questions.length)?previous:added;
+      const cutoff=t.beforeMissions??t.questions.length;
+      const bank=i>=cutoff?missions:i<(t.previousCount??cutoff)?previous:added;
       bank.push({...q,skill:t.subject,originTopic:t.title});
     });
-    const questions=previous.concat(added);
+    const questions=previous.concat(added,missions);
     rounds.push({grade:g,semester:sem,chapter:1,subject:'Kuis Campuran',title:'Tantangan lintas pelajaran',mix:true,
-      summary:'Selesaikan sepuluh soal dari beberapa pelajaran umum. Mata pelajaran dan urutan soal diundi tiap kali kamu bermain.',skills,questions});
+      summary:'Selesaikan lima belas soal dari beberapa pelajaran umum. Mata pelajaran dan urutan soal diundi tiap kali kamu bermain.',skills,questions});
   }
   return rounds;
 }
 function pickRound(t,level){
   const pool=shuffle(indicesAtLevel(t,level));
-  if(!t.mix)return pool;
+  // Start with a clue-based problem, then space the remaining new challenges throughout the round.
+  if(!t.mix){
+    const missions=pool.filter(i=>t.questions[i].misi);
+    if(!missions.length)return pool;
+    const rest=pool.filter(i=>!t.questions[i].misi),order=[],step=Math.ceil(rest.length/missions.length);
+    for(const i of missions){order.push(i,...rest.splice(0,step));}
+    return order.concat(rest);
+  }
   const groups=new Map();
   for(const qi of pool){const name=t.questions[qi].skill;if(!groups.has(name))groups.set(name,[]);groups.get(name).push(qi);}
   const order=[], seen=new Set(), subjects=shuffle([...groups.values()]);
@@ -139,9 +148,16 @@ function pickRound(t,level){
       if(order.length===target)break;
     }
   }
-  return shuffle(order);
+  const mixed=shuffle(order);
+  const reasoning=mixed.findIndex(i=>t.questions[i].misi);
+  if(reasoning>0)[mixed[0],mixed[reasoning]]=[mixed[reasoning],mixed[0]];
+  if(reasoning<0){
+    const first=mixed[0],alt=pool.find(i=>t.questions[i].misi&&t.questions[i].skill===t.questions[first].skill&&!seen.has(t.questions[i].prompt));
+    if(alt!==undefined)mixed[0]=alt;
+  }
+  return mixed;
 }
-function roundSize(t,lv){const size=indicesAtLevel(t,lv).length;return t.mix?Math.min(10,size):size;}
+function roundSize(t,lv){const size=indicesAtLevel(t,lv).length;return t.mix?Math.min(15,size):size;}
 function studySource(t){
   if(t.mix)return '<a class="study-link" href="#buku">Buka buku resmi kelas '+t.grade+'</a>';
   const html=[];
@@ -164,6 +180,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-catalog')){const title=main.querySelector('#catalog-title');title.focus({preventScroll:true});title.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}
   if(b.dataset.filter){subjectFilter=b.dataset.filter;home();main.querySelector('[data-filter][aria-pressed=true]')?.focus({preventScroll:true});}
   if(b.dataset.bookKind){bookKind=b.dataset.bookKind;library();main.querySelector('[data-book-kind][aria-pressed=true]')?.focus({preventScroll:true});}
 });

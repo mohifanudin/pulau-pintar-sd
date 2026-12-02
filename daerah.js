@@ -63,7 +63,7 @@ function regionTopic(g,s,ch){
     questions[5]=single(2,skills[1],'Dua sumber menulis ejaan berbeda untuk tradisi yang disebut warga. Langkah penyuntingan mana paling tepat?',['Catat kedua bentuk dan tanyakan konteks penggunaannya.','Pilih yang lebih pendek dan hapus ejaan lain.','Anggap salah satunya nama provinsi.'],'Variasi ejaan dapat memiliki konteks bahasa, tempat, atau waktu yang perlu ditelusuri.');
   }
   if(g>=10)questions[8]=single(3,skills[0],'Tim ingin membandingkan praktik di '+first+' dan '+second+'. Rancangan mana paling mendukung perbandingan?',['Gunakan pertanyaan inti yang sama, catat konteks, dan dengarkan lebih dari satu narasumber di tiap lokasi.','Gunakan pertanyaan berbeda seluruhnya dan bandingkan jumlah kata jawaban.','Pilih hanya jawaban yang membenarkan dugaan awal.'],'Pertanyaan sebanding dan ragam narasumber membantu peneliti menilai persamaan serta perbedaan dengan adil.');
-  questions.push(...latihanProvinsi(g,s,region,work,alt,first,second));
+  questions.push(...latihanProvinsi(g,s,region,work,alt,first,second),...misiDaerah(g,s,region.name));
   return {grade:g,semester:s,subject:regionSubject,chapter:ch,title:'Mengenal '+region.name,regional:true,provinceNumber:ch,skills,questions,
     summary:first+' dan '+second+' termasuk wilayah '+region.name+'. Kementerian Kebudayaan mencatat '+work[0]+' sebagai '+work[1]+' pada '+work[2]+'.'+(alt[3]!==work[3]?' Contoh karya lain dalam daftar provinsi ini adalah '+alt[0]+'.':''),
     sourceTitle:'Dapobud · '+work[0],sourceUrl:'https://dapobud.kemenbud.go.id/wbtb/'+work[3]};

@@ -1,0 +1,40 @@
+@font-face{font-family:CaturBidak;src:url('./bidak.woff2') format('woff2');font-display:swap}
+.catur{--catur-ink:#32305d;--catur-purple:#6548bb;inline-size:min(100%,32rem);margin-inline:auto;color:var(--catur-ink);font:inherit;text-align:start}
+.catur *{box-sizing:border-box}
+.catur .catur-meta{display:flex;justify-content:space-between;align-items:center;gap:.55rem;padding:.45rem .12rem;font-size:.83rem;font-weight:750}
+.catur .catur-meta>span:last-child{color:#555576;font-weight:650}
+.catur .catur-team{display:inline-flex;gap:.45rem;align-items:center}
+.catur .catur-teamdot{width:.81rem;height:.81rem;border:1.5px solid #45416b;border-radius:50%;background:#39375e;box-shadow:0 1.5px 0 #615881}
+.catur .catur-me .catur-teamdot{background:#fff5d9}
+.catur .catur-grid{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1;overflow:hidden;border:clamp(3px,.9vw,6px) solid #6453a7;border-radius:clamp(8px,2vw,16px);background:#ab99e6;box-shadow:0 4px 0 #4a3d80,0 6px 14px #4a3d8020;margin-bottom:4px;container-type:inline-size}
+.catur .catur-square{position:relative;display:grid;place-items:center;margin:0;padding:0;min-width:0;min-height:0;max-width:none;width:100%;height:100%;aspect-ratio:auto;line-height:1;border:0;border-radius:0;box-shadow:none;cursor:pointer;color:inherit;touch-action:manipulation;appearance:none;-webkit-appearance:none;-webkit-tap-highlight-color:transparent;transform:none}
+.catur .catur-light{background:#f2eafa}
+.catur .catur-dark{background:#96cfbe}
+.catur .catur-square:hover{filter:brightness(1.025)}
+.catur .catur-square:active{transform:none}
+.catur .catur-square:focus-visible{outline:3px solid #49258e;outline-offset:-4px;z-index:3}
+.catur .catur-last{background-image:linear-gradient(#f9ce6460,#f9ce6460)}
+.catur .catur-selected{box-shadow:inset 0 0 0 3px #8050b8;background:#e2caf8}
+.catur .catur-check{box-shadow:inset 0 0 0 3px #b8304f;background:#ffaab8}
+.catur .catur-reachable:after{content:"";width:26%;aspect-ratio:1;background:#4f4185b8;border:1px solid #fff8;border-radius:50%;pointer-events:none}
+.catur .catur-capture:after,.catur .catur-suggest:after{content:"";position:absolute;inset:8%;border:3px dashed #683f97;border-radius:50%;pointer-events:none}
+.catur .catur-suggest.catur-reachable:after{width:auto;aspect-ratio:auto;background:#9f7cd435;border-style:solid}
+.catur .catur-rank,.catur .catur-file{position:absolute;z-index:2;color:#3d4b59;font:700 clamp(.43rem,1.9cqw,.66rem)/1 system-ui;pointer-events:none}
+.catur .catur-rank{top:4%;left:5%}
+.catur .catur-file{right:5%;bottom:4%}
+.catur .catur-piece{display:grid;place-items:center;position:relative;width:100%;height:100%;pointer-events:none;font-family:CaturBidak,"Segoe UI Symbol","DejaVu Sans",serif;font-weight:400;font-style:normal;font-variant-emoji:text;font-size:clamp(1.3rem,9cqw,3rem);line-height:1;text-shadow:none}
+.catur .catur-piece.catur-w{color:#fff4cf;-webkit-text-stroke:1.25px #514366;filter:drop-shadow(0 2px 0 #a48c72)}
+.catur .catur-piece.catur-b{color:#373762;-webkit-text-stroke:.65px #252346;filter:drop-shadow(0 1.5px 0 #655586)}
+.catur .catur-arrival{z-index:4;animation:catur-slide .24s cubic-bezier(.14,.85,.2,1) both}
+@keyframes catur-slide{from{transform:translate(calc(var(--catur-dx)*100%),calc(var(--catur-dy)*100%))}to{transform:translate(0,0)}}
+.catur .catur-notice{min-height:2.4em;margin:.4rem 0 .65rem;padding:.45rem .65rem;border-radius:.6rem;background:#f2edff;font-size:.88rem;font-weight:650;color:#40375f}
+.catur .catur-controls{display:flex;align-items:flex-start;gap:.6rem;flex-wrap:wrap}
+.catur .catur-controls>button,.catur .catur-promotion button,.catur summary{font:inherit;font-weight:750;font-size:.82rem;color:#493973;background:#fff7d4;border:1px solid #c5b6df;box-shadow:0 2px 0 #c9bbdf;border-radius:.65rem;min-height:36px;padding:.34rem .65rem;cursor:pointer}
+.catur .catur-controls>details{flex:1;min-inline-size:9rem}
+.catur .catur-controls summary{width:fit-content;background:#f4efff}
+.catur .catur-controls details p{font-size:.85rem;line-height:1.45;margin:.6rem 0}
+.catur .catur-promotion{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;background:#f5edff;padding:.55rem;border-radius:.7rem}
+.catur .catur-promotion strong{width:100%}
+.catur .catur-promotion button{display:inline-flex;align-items:center;gap:.3rem}
+.catur .catur-promotion .catur-piece{width:1.25rem;height:1.5rem;font-size:1.4rem}
+@media(prefers-reduced-motion:reduce){.catur .catur-arrival{animation:none}}

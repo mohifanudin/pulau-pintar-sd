@@ -22,7 +22,7 @@ function selectPlayer(p) {
   player=p;localWrite(currentKey,p?.key||'');
   records=read('localStorage','records',{});bookmarks=read('localStorage','level-records',{});
   run=read('sessionStorage','run',null);
-  if(location.hash==='#pemain') playerView();else render();
+  if(location.hash==='#pemain'){playerView();refreshWallet();}else render();
   if(p)syncPlayer(p);
 }
 function nameKey(){

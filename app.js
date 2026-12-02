@@ -10,6 +10,7 @@ const paths = {
   star: '<path d="m12 2.4 3 6.1 6.7 1-4.9 4.8 1.2 6.7-6-3.2-6 3.2 1.2-6.7-4.9-4.8 6.7-1z"/>',
   sound: '<path d="M4 9h3l5-4v14l-5-4H4zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   mute: '<path d="M4 9h3l5-4v14l-5-4H4zm12 0 5 6m0-6-5 6"/>',
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
   tune: '<path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>',
   book: '<path d="M3 4c4-1 6 0 9 2 3-2 5-3 9-2v14c-4-1-6 0-9 2-3-2-5-3-9-2zM12 6v14"/>',
   check: '<path d="m4 12 5 5L20 6"/>', cross: '<path d="m6 6 12 12M18 6 6 18"/>',
@@ -44,30 +45,34 @@ let selectedLevel=1;
 let tickHandle;
 let bookmarks=read('localStorage','level-records',{});
 if(!bookmarks || typeof bookmarks!=='object' || Array.isArray(bookmarks)) bookmarks={};
-let audio;
-function play(kind) {
-  if (!soundOn) return;
-  try {
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!Audio) return;
-    audio ||= new Audio();
-    if (audio.state === 'suspended') audio.resume().catch(()=>{});
-    const notes = { tap:[523], good:[523,659,784], try:[392,440], finish:[523,659,784,1047] }[kind];
-    notes.forEach((hz,index)=>{
-      const tone=audio.createOscillator(), volume=audio.createGain();
-      const start=audio.currentTime+index*.105, end=start+.20;
-      tone.type='sine';tone.frequency.value=hz;volume.gain.setValueAtTime(.0001,start);
-      volume.gain.exponentialRampToValueAtTime(.09,start+.018);volume.gain.exponentialRampToValueAtTime(.0001,end);
-      tone.connect(volume);volume.connect(audio.destination);tone.start(start);tone.stop(end+.02);
-    });
-  } catch { /* Audio is optional on unsupported devices. */ }
+const efekPenutur={"start": ["irama/start-ayo.mp3"], "finish": ["irama/finish-selamat.mp3", "irama/finish-luar-biasa.mp3"], "good": ["irama/good-hebat.mp3"], "try": ["irama/try-ayo.mp3"], "streak": ["irama/streak-luar-biasa.mp3"]};
+const effectFiles={tap:'ketuk',start:'mulai',good:'betul',streak:'rentetan',try:'coba',finish:'akhir',clock:'waktu'};
+let activeEffect, voicedTurns=0;
+function quietEffect(){
+  if(activeEffect){activeEffect.pause();activeEffect=null;}
+}
+function play(kind){
+  if(!soundOn||!effectFiles[kind])return;
+  try{
+    const clip=new Audio();
+    if(!clip.canPlayType('audio/mpeg'))return;
+    quietEffect();
+    const variants=kind==='good'&&voicedTurns%3!==0?null:efekPenutur[kind];
+    voicedTurns++;
+    clip.src=variants?.length?variants[(voicedTurns-1)%variants.length]:'irama/'+effectFiles[kind]+'.mp3';
+    clip.volume=kind==='clock'?.48:.8;
+    activeEffect=clip;
+    clip.play()?.catch(()=>{});
+  }catch{/* Playback is optional on devices without audio output. */}
 }
 function soundControl() {
   const control = document.querySelector('#sound');
-  control.innerHTML=icon(soundOn?'sound':'mute')+' Suara '+(soundOn?'aktif':'mati');
+  control.innerHTML=icon(soundOn?'sound':'mute')+'<span>Suara '+(soundOn?'aktif':'mati')+'</span>';
+  control.setAttribute('aria-label',(soundOn?'Matikan':'Aktifkan')+' efek dan suara permainan');
   control.setAttribute('aria-pressed',String(soundOn));
 }
-document.querySelector('#sound').onclick=()=>{soundOn=!soundOn;save('localStorage','sound',soundOn);soundControl();play('tap');};
+document.addEventListener('play',event=>{if(event.target.tagName==='AUDIO')quietEffect();},true);
+document.querySelector('#sound').onclick=()=>{soundOn=!soundOn;save('localStorage','sound',soundOn);soundControl();if(soundOn)play('tap');else quietEffect();};
 for(const item of document.querySelectorAll('[data-icon]')) item.innerHTML=icon(item.dataset.icon);
 soundControl();
 function key(t){return [t.grade,t.semester,subjects.find(s=>s.title===t.subject).id,t.chapter].join('/');}
@@ -91,7 +96,7 @@ function shuffle(values){
   return a;
 }
 function confetti(){
-  const colors=['#f38a78','#8b62cc','#52ad80','#f9ba37','#84cce1'];
+  const colors=['#ff66af','#9372ff','#31cfb9','#ffcf46','#4dc9fb'];
   return '<div class="confetti" aria-hidden="true">'+Array.from({length:42},(_,i)=>'<i style="--x:'+Math.random()*100+'%;--c:'+colors[i%5]+';--d:'+Math.random()*.8+'s"></i>').join('')+'</div>';
 }
 function focusMain(){main.focus({preventScroll:true});window.scrollTo(0,0);}
@@ -99,16 +104,20 @@ let activeTopic;
 function render(){
   clearInterval(tickHandle);
   const [view,g,sem,sub,ch]=location.hash.slice(1).split('/');
+  if(!['kuis','hasil','game'].includes(view))quietEffect();
+  document.body.classList.toggle('playing',view==='kuis');
   const s=subjects.find(x=>x.id===sub), t=resolveTopic([g,sem,sub,ch].join('/'));
   if(t?.regional){regionIndex=t.provinceNumber-1;districtIndex=t.districtNumber?t.districtNumber-1:-1;}
   if(s&&/^(?:[1-9]|1[0-2])$/.test(g)&&['1','2'].includes(sem)){grade=Number(g);semester=Number(sem);save('localStorage','grade',grade);save('localStorage','semester',semester);}
   activeTopic=t;
 
   document.querySelector('#starsNav').classList.toggle('active',view==='koleksi');
-  document.querySelector('#learnNav').classList.toggle('active',!['koleksi','buku','pemain'].includes(view));
+  document.querySelector('#learnNav').classList.toggle('active',!['koleksi','buku','pemain','game'].includes(view));
   document.querySelector('#bookNav').classList.toggle('active',view==='buku');
   document.querySelector('#playerNav').classList.toggle('active',view==='pemain');
-  if(view==='daerah')regionPage();
+  document.querySelector('#gameNav').classList.toggle('active',view==='game');
+  if(view==='game')gameRoute(g,sem);
+  else if(view==='daerah')regionPage();
   else if(view==='daftar-bab')chapterDirectory();
   else if(view==='islam')islamPage();
   else if(view==='pemain')playerView();
@@ -122,6 +131,8 @@ function render(){
     if(!run.done && view==='hasil'){location.replace(route('kuis',t));return;}
     if(run.done)result(t,s);else quiz(t);
   } else home();
+  if(t&&['kuis','hasil'].includes(view))creditAnswers(t);
+  refreshWallet();
   document.title=(main.querySelector('h1')?.textContent.replace(/\s+/g,' ').trim()||'Ruang belajar')+' · Pulau Pintar';
 }
 main.addEventListener('click',event=>{
@@ -150,6 +161,7 @@ function checkVisibleClock(){
 }
 document.addEventListener('visibilitychange',checkVisibleClock);
 window.addEventListener('pageshow',checkVisibleClock);
+window.addEventListener('focus',refreshWallet);
 document.querySelector('.skip').addEventListener('click', event=>{event.preventDefault();main.focus();});
 window.addEventListener('hashchange',()=>{render();focusMain();});
 render();

@@ -15,7 +15,7 @@ vm.runInContext('const learningTopics=materialList();const topics=learningTopics
 function inspect(t){
   const id=[t.grade,t.semester,t.subject,t.chapter].join('/');
   const counts=[0,0,0], seen=new Set();
-  assert.ok(t.questions.length>=30,id);
+  assert.ok(t.questions.length>=45,id);
   for(const q of t.questions){
     const prompt=q.prompt.normalize('NFC').replace(/\s+/g,' ').trim();
     assert.ok(prompt&&!seen.has(prompt),id+' '+prompt);seen.add(prompt);
@@ -31,10 +31,10 @@ function inspect(t){
     if(q.type==='order')assert.equal(q.answer.length,choices.length,prompt);
     if(q.diagram)assert.ok(q.diagram.headers.length>0&&q.diagram.rows.every(r=>r.length===q.diagram.headers.length),prompt);
   }
-  assert.ok(counts.every(n=>n>=10),id+' '+counts);
+  assert.ok(counts.every(n=>n>=15),id+' '+counts);
   return counts;
 }
-test('Semua bab di kedua semester memiliki minimal sepuluh soal berbeda per level',()=>{
+test('Semua bab di kedua semester memiliki minimal lima belas soal berbeda per level',()=>{
   const topics=vm.runInContext('learningTopics',ctx),routes=new Set();
   for(const t of topics){
     const counts=inspect(t),slug=ctx.subjectId(t.subject),id=[t.grade,t.semester,slug,t.chapter].join('/');
@@ -43,20 +43,21 @@ test('Semua bab di kedua semester memiliki minimal sepuluh soal berbeda per leve
     for(const lv of [1,2,3]){
       const play=ctx.pickRound(t,lv);
       assert.equal(play.length,counts[lv-1],id);
+      assert.ok(t.questions[play[0]].misi,id+" diawali soal penalaran");
       assert.equal(new Set(play).size,play.length,id);
       assert.ok(play.every(i=>t.questions[i].level===lv),id);
     }
   }
   for(let g=1;g<=12;g++)for(const s of [1,2])assert.ok(topics.some(t=>t.grade===g&&t.semester===s&&!vm.runInContext('islamSubjects',ctx).includes(t.subject)));
 });
-test('Setiap ronde campuran mengundi sepuluh soal dari beberapa pelajaran',()=>{
+test('Setiap ronde campuran mengundi lima belas soal dari beberapa pelajaran',()=>{
   const mixed=vm.runInContext('topics.filter(t=>t.mix)',ctx);
   assert.equal(mixed.length,24);
   for(const t of mixed)for(const lv of [1,2,3]){
     const ids=ctx.pickRound(t,lv);
-    assert.equal(ids.length,10);assert.equal(new Set(ids).size,10);
-    assert.equal(new Set(ids.map(i=>t.questions[i].prompt)).size,10);
-    assert.equal(ctx.roundSize(t,lv),10);
+    assert.equal(ids.length,15);assert.equal(new Set(ids).size,15);
+    assert.equal(new Set(ids.map(i=>t.questions[i].prompt)).size,15);
+    assert.equal(ctx.roundSize(t,lv),15);
     assert.ok(new Set(ids.map(i=>t.questions[i].skill)).size>=2);
     assert.ok(ids.every(i=>t.questions[i].level===lv));
   }
