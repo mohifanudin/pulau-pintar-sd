@@ -273,7 +273,7 @@ const workshops = new Map();
       workshops.set(name,{rows:lines.slice(0,3).map(s=>split(s,'|')),challenge:split(lines[3],'|')});
     }
   }
-  function workshopQuestions(skill,entry,seed) {
+  function workshopQuestions(skill,entry,seed,reasonKey=skill) {
     const {rows,challenge}=entry;
     const result=[[],[],[]], col=n=>rows.map(r=>r[n]);
     for(const [i,[label,clue,task,action]] of rows.entries()) {
@@ -284,7 +284,7 @@ const workshops = new Map();
     result[2].push(question(3,'single',skill,task,[key,wrong1,wrong2],[0],reason));
     const a=rows[seed%3],b=rows[(seed+1)%3],c=rows[(seed+2)%3];
     result[2].push(question(3,'multi',skill,'Dua kelompok mendapat tugas berbeda. Kelompok A: '+a[2]+' Kelompok B: '+b[2]+' Pilih satu jawaban tepat untuk setiap kelompok.',['A — '+a[3],'B — '+b[3],'A — '+c[3],'B — '+c[3]],[0,1],'Kelompok A: '+a[3]+'. Kelompok B: '+b[3]+'.'));
-    const second = extraReasoning.get(skill);
+    const second = extraReasoning.get(reasonKey);
     if(second){
       const [prompt,good,d1,d2,why]=second;
       result[2].push(question(3,'single',skill,prompt,[good,d1,d2],[0],why));
@@ -1108,7 +1108,14 @@ const sequences = {
       ['Menguji pengaruh kemiringan cermin pada pantulan','Tandai posisi awal bercak pantulan pada kertas.','Ubah kemiringan cermin dengan senter tetap.','Bandingkan posisi bercak baru dengan tanda awal.']],
     'Koding dan Kecerdasan Artifisial': [[],[],['Menguji satu perbaikan program','Jalankan contoh awal dan temukan langkah yang keliru.','Perbaiki langkah yang menimbulkan kesalahan itu.','Jalankan ulang contoh yang sama dan bandingkan hasilnya.']]
   };
-  function rotate(items,n){return items.slice(n).concat(items.slice(0,n));}
+  const chapterSkills={
+    'B2-1':[0,0,0,3,1], 'B2-2':[3,3,3,4,4], 'B2-3':[4,4,3,4,4], 'B2-4':[2,2,4,1,1],
+    'B2-5':[0,1,4,1,1], 'B2-6':[1,1,0,3,0], 'B2-7':[3,2,0,4,2], 'B2-8':[2,2,0,3,4],
+    'B4-1':[1,1,4,0,4], 'B4-2':[0,2,3,1,0], 'B4-3':[1,3,2,3,3], 'B4-4':[2,3,1,2,2],
+    'B4-5':[0,1,5,0,1], 'B4-6':[2,0,3,5,2], 'B4-7':[0,0,1,2,0], 'B4-8':[1,1,4,0,5],
+    'P2-1':[0,3,1,3,0], 'P2-2':[2,2,2,3,6], 'P2-3':[1,0,2,5,0], 'P2-4':[0,0,2,3,2],
+    'P4-1':[2,2,2,3,2], 'P4-2':[2,2,1,0,2], 'P4-3':[3,1,2,1,3], 'P4-4':[1,0,3,2,3]
+  };
   function physicsData(t,skill){
     const seed=t.grade*5+t.semester, base=t.grade<3?2:4;
     const words=({
@@ -1147,7 +1154,14 @@ const sequences = {
     }else if(isOld){
       const code=(t.subject==='Bahasa Indonesia'?'B':'P')+t.grade+'-'+t.chapter;
       const book=workshops.get(code);
-      if(book)groups.push(workshopQuestions(t.title,book,seed));
+      if(book){
+        const parts=workshopQuestions(skill,book,seed,code), map=chapterSkills[code];
+        parts.forEach((qs,l)=>qs.forEach((q,i)=>{
+          const id=l<2?map[i]:i===0?map[3]:i===2?map[4]:map[0];
+          q.skill=t.skills[id]||skill;
+        }));
+        groups.push(parts);
+      }
     }else{
       for(const s of t.skills||[]){
         if(banks.has(s))groups.push(cardQuestions(s,banks.get(s),seed));
@@ -1275,6 +1289,32 @@ Norma|Seorang murid mengikuti aturan antre saat ada guru tetapi menyerobot ketik
 Musyawarah|Kesepakatan dibuat bulan lalu, tetapi tempat yang dipilih kini ditutup. Bagaimana menyesuaikan keputusan?|Bahas perubahan keadaan lalu sepakati tempat pengganti|Ketua diam-diam mengganti semua jadwal|Datang saja ke tempat tertutup|Keadaan baru dapat dibahas kembali melalui proses bersama.
 Hak dan kewajiban|Ada anak ingin meminjam semua buku cerita sekaligus sehingga tak tersedia untuk teman. Apa keseimbangan yang wajar?|Tetapkan batas peminjaman yang memberi kesempatan pembaca lain|Biarkan satu orang menguasai semua tanpa batas|Tutup perpustakaan untuk semua|Hak menggunakan fasilitas dijalankan dengan menghormati hak orang lain.
 Persatuan|Satu kelompok tidak hadir saat jadwal kegiatan baru dibuat. Bagaimana menjaga keterlibatannya?|Sampaikan hasil dan dengarkan kendala agar mereka dapat berperan|Sembunyikan keputusan hingga kegiatan selesai|Anggap mereka selalu menolak|Komunikasi membantu semua kelompok memiliki akses pada kegiatan bersama.
+`);
+reasoning(`
+B2-1|“Nina ingin ikut tetapi tangannya gemetar. Kakak menemaninya, lalu Nina berani maju.” Tindakan apa membantu Nina?|Kakak mendampingi ketika ia ragu|Kakak menggantikan Nina sepanjang acara|Nina dilarang maju|Kata lalu menghubungkan pendampingan dengan keberanian Nina mencoba.
+B2-2|Keterangan grafik menyatakan satu gambar bola berarti dua anak. Baris senam memuat empat gambar. Berapa anak memilih senam?|8 anak|4 anak|6 anak|Empat gambar dengan masing-masing dua anak berarti 4 × 2 = 8.
+B2-3|“Tolong tunggu di tepi.” Bagian mana menyatakan tempat, bukan tindakan atau permintaan?|di tepi|tolong|tunggu|Di tepi menjawab pertanyaan di mana.
+B2-4|“Ayah menenun. Kakak memasak.” Jika laporan mengubahnya menjadi “Kakak menenun”, apa yang keliru?|Pelaku kegiatan menenun tertukar|Kata memasak harus selalu di awal|Huruf pertama Ayah menentukan semua kegiatan|Bacaan menyebut Ayah sebagai pelaku menenun.
+B2-5|Dalam fabel, Rusa meminjam payung Ular dan mengembalikannya sebelum hujan. Apa bukti Rusa dapat dipercaya?|Ia mengembalikan barang pinjaman|Ia selalu membawa payung sendiri|Ia meminta Ular mengembalikan payung milik Rusa|Tindakan mengembalikan barang mendukung sifat dapat dipercaya.
+B2-6|Ayu memiliki Rp7.000. Ia memerlukan penghapus Rp2.000 dan ingin hiasan Rp6.000. Jika membeli penghapus dulu, apa akibatnya?|Sisa Rp5.000 belum cukup untuk hiasan|Sisa Rp6.000 pas untuk hiasan|Ia bisa membeli keduanya tanpa uang tambahan|Rp7.000 dikurangi Rp2.000 tinggal Rp5.000.
+B2-7|Tulisan “Mari buang sampah sembarangan agar halaman bersih” mengandung masalah apa?|Ajakan bertentangan dengan tujuan dan perlu diganti dengan membuang pada tempatnya|Kata mari selalu salah|Kalimat ini tidak punya tujuan apa pun|Tujuan kebersihan memerlukan tindakan yang mendukungnya.
+B2-8|Brosur latihan menggambar menyebut “untuk kelas 2, Sabtu pukul 09.00”. Deni kelas 2 hanya bebas Minggu. Apakah waktunya cocok?|Belum cocok karena hari luang berbeda|Cocok karena kelas sudah sama|Cocok karena Sabtu dan Minggu hari yang sama|Syarat kelas terpenuhi, tetapi waktu latihan tidak cocok.
+B4-1|Pada surat tertulis “Yth. Lila” di awal dan “Salam, Damar” di akhir. Siapa penulis dan penerimanya?|Damar menulis kepada Lila|Lila menulis kepada Damar|Keduanya menulis kepada orang ketiga|Sapaan mengarah pada penerima, sedangkan nama di penutup menunjukkan pengirim.
+B4-2|Bacalah “Gelang yang dibawa Sita ringan. Ia ringan tangan membantu.” Apakah kedua kata ringan merujuk massa benda?|Tidak, yang pertama menyangkut bobot dan ungkapan kedua menggambarkan kesediaan membantu dalam konteks itu|Ya, keduanya hasil menimbang gelang|Keduanya pasti nama benda|Konteks kata berikut dan tindakan tokoh membatasi makna.
+B4-3|Petunjuk memakai kata “di sana” tanpa tempat yang sudah disebut. Apa penyuntingan yang membantu pengunjung baru?|Sebut penanda atau nama tempat yang dirujuk|Tambahkan kata “sekali” setelah sana|Buang seluruh langkah sesudahnya|Rujukan perlu jelas agar arah dapat diikuti.
+B4-4|Laporan menulis “semua murid suka tari itu”, tetapi wawancara hanya memuat pendapat seorang penari. Bagaimana memperbaikinya?|Hubungkan pendapat dengan penari yang mengatakannya|Pertahankan “semua” karena pendapatnya positif|Hilangkan nama tari dan biarkan klaim tetap|Satu pendapat tidak membuktikan sikap seluruh siswa.
+B4-5|Label A berisi 3 pensil Rp6.000 dan B berisi 5 pensil Rp15.000. Berdasarkan harga satuan, mana lebih murah?|A karena satu pensil Rp2.000|B karena pensil lebih banyak|Sama karena sama-sama paket|Harga per pensil A Rp2.000 dan B Rp3.000.
+B4-6|Kalimat “Selasa pagi kami sampai di kaki gunung.” Apakah “kaki” berarti tubuh seseorang di sini?|Tidak, yang dimaksud bagian bawah gunung|Ya, pembicara menginjak kaki orang|Ya, gunung memiliki kaki untuk berjalan|Pasangan kata kaki gunung merujuk lokasi di bagian bawah gunung.
+B4-7|Satu syair empat baris memiliki akhir riang–terang–pulang–kenang. Bagaimana pola rimanya pada bunyi akhir?|a-a-a-a karena semua berakhir dengan bunyi ang|a-b-a-b karena terdiri empat baris|a-a-b-b karena semua kata berbeda|Rima didengar dari bunyi akhir dan tidak mensyaratkan kata yang sama persis.
+B4-8|Ringkasan menyebut tokoh langsung menang. Teks asli berakhir saat tokoh baru selesai latihan pertamanya. Apa koreksinya?|Tulis bahwa latihan pertama selesai tanpa menambahkan kemenangan|Pertahankan kemenangan agar cerita lebih seru|Ganti tokoh dengan orang lain|Ringkasan perlu mempertahankan peristiwa yang benar-benar ada dalam teks.
+P2-1|Keluarga sepakat mengembalikan buku ke rak. Saat rak sedang diperbaiki, apa yang tepat?|Tanyakan tempat sementara yang aman sampai rak siap|Buang buku karena rak rusak|Tinggalkan di tangga tanpa memberi tahu|Tujuan aturan menjaga buku tetap dapat dipenuhi dengan tempat aman sementara.
+P2-2|Sekelompok anak bermusyawarah menentukan permainan. Lambang sila mana paling berkaitan dengan cara mengambil keputusan itu?|Kepala banteng|Bintang|Padi dan kapas|Musyawarah berkaitan dengan sila keempat yang berlambang kepala banteng.
+P2-3|Dua anak berbeda kegemaran ingin mengenal satu sama lain. Apa cara yang memberi tempat pada keduanya?|Bergantian memperlihatkan kegiatan kesukaannya|Meminta satu anak menghapus hobinya|Bermain sendiri dan menolak berbicara|Giliran membuat kedua anak dapat saling mengenal tanpa memaksakan kesukaan.
+P2-4|Satu kelompok selesai memungut daun tetapi meninggalkan keran terbuka. Apa yang masih perlu dilakukan?|Menutup keran setelah memastikan tidak dipakai|Membiarkan air terus mengalir agar halaman jernih|Memindahkan sampah ke bawah keran|Peduli lingkungan juga berarti menggunakan air secukupnya.
+P4-1|Denah menandai pasar di samping balai kelurahan. Bisakah kedekatan lokasi membuktikan penjual pasar bekerja sebagai pegawai kelurahan?|Tidak, denah memberi lokasi dan tidak menjelaskan pekerjaan tiap orang|Ya, bangunan berdampingan berarti pekerjanya sama|Ya, semua penjual pasar adalah lurah|Jenis informasi denah dibatasi pada apa yang dipetakan.
+P4-2|Kelas tidak dapat memakai ruang musik karena kunci belum dikembalikan petugas piket. Apa akibat yang menunjukkan hubungan kewajiban dan hak?|Kelalaian mengembalikan kunci menghambat hak kelompok lain memakai ruang|Kunci berubah menjadi milik petugas|Seluruh anak kehilangan hak belajar selamanya|Pelaksanaan tanggung jawab membantu orang lain menggunakan fasilitas.
+P4-3|Dalam kerja kelompok, laporan memakai bahasa Indonesia dan menyertakan istilah daerah dengan arti. Mengapa pilihan itu membantu?|Peserta memahami laporan sekaligus mengenal istilah setempat|Semua istilah daerah harus dibuang|Laporan hanya boleh dibaca penutur daerah itu|Bahasa penghubung dan keterangan makna mendukung pemahaman bersama.
+P4-4|Seorang anggota menyampaikan usul berbeda dengan ketua. Perilaku yang meneladani semangat perumusan keputusan apa?|Bandingkan alasan usul dan utamakan kepentingan bersama|Tolak usul karena berbeda dengan ketua|Tentukan hasil sebelum usul dijelaskan|Menghargai pendapat memungkinkan keputusan dipertimbangkan secara bersama.
 `);
   // Kumpulan latihan
 })();
