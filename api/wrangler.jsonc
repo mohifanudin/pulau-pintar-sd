@@ -1,0 +1,9 @@
+{
+  "name": "pulau-pintar-pemain",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {"enabled": false},
+  "vars": {"TURSO_URL": "https://pulau-pintar-mohifanudin.aws-ap-southeast-1.turso.io"}
+}

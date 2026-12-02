@@ -100,27 +100,27 @@ function levelRecords(t) {
 function chapter(t,s) {
   const scores=levelRecords(t);
   const levelButtons=levels.map((l,i)=>{
-    const lv=i+1, n=indicesAtLevel(t,lv).length;
+    const lv=i+1, n=roundSize(t,lv);
     const best=scores[lv];
     return '<button type="button" class="level-option" data-level="'+lv+'" aria-pressed="'+(selectedLevel===lv)+'"><b>Level '+lv+' · '+l.name+'</b><span>'+esc(l.description)+'</span><small>'+n+' soal · '+roundMinutes(lv,n)+' menit</small>'+(best?'<small>Rekor '+best.points+'/100</small>':'')+'</button>';
   }).join('');
-  const n=indicesAtLevel(t,selectedLevel).length;
+  const n=roundSize(t,selectedLevel);
   const resume=validRun(t)&&!run.done&&run.level===selectedLevel;
   const resumeLink=resume?btn(Date.now()>=run.deadline&&!run.lastAnsweredAt?'Lihat hasil kuis sebelumnya':'Lanjutkan kuis',route('kuis',t)):'';
-  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet"><p class="context">'+context(t)+'</p><h1>'+esc(t.title)+'</h1><p class="meta">Bab '+t.chapter+' · Buku halaman '+esc(t.pages)+' · '+t.questions.length+' soal</p>'+
+  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet"><p class="context">'+context(t)+'</p><h1>'+esc(t.title)+'</h1><p class="meta">Materi '+t.chapter+(t.pages?' · Buku halaman '+esc(t.pages):'')+' · '+(t.mix?'Soal dari beberapa pelajaran':t.questions.length+' soal')+'</p>'+studySource(t)+
   '<div class="summary"><b>Yuk, ingat dulu!</b><p>'+esc(t.summary)+'</p></div>'+
-  '<details class="skill-list"><summary>Materi yang dilatih ('+t.skills.length+')</summary><ul>'+t.skills.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>'+
+  readingNotes(t)+'<details class="skill-list"><summary>Materi yang dilatih ('+t.skills.length+')</summary><ul>'+t.skills.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>'+
   '<h2 class="choose-title">Pilih level tantangan</h2><div class="level-grid">'+levelButtons+'</div>'+
   '<p class="round-info">Ada <b>'+n+' soal</b> dalam <b>'+roundMinutes(selectedLevel,n)+' menit</b>. Waktu mulai saat kamu menekan Mulai. Jika waktu habis, jawaban yang sudah dikirim tetap dihitung.</p>'+
   '<div class="actions">'+resumeLink+'<button type="button" data-start="'+selectedLevel+'" class="bigbtn '+(resume?'light':'')+'">'+(resume?'Mulai ulang':'Mulai kuis')+' · '+levels[selectedLevel-1].name+'</button></div>'+
-  practiceView(t)+'</section></div>';
+  '<p class="player-note">'+(player?'Pemain <b>'+esc(player.name)+'</b>.':'Mode tamu. <a href="#pemain" data-player-return>Isi nama pemain</a> untuk menyimpan hasil ke Turso.')+'</p>'+practiceView(t)+'</section></div>';
 }
 
 function persistRun(){save('sessionStorage','run',run);}
 function start(t, level) {
-  const order=shuffle(indicesAtLevel(t,level));
+  const order=pickRound(t,level);
   const now=Date.now();
-  run={version:2, key:key(t), level, order,
+  run={version:2, key:key(t), level, order,owner:player?.key||null,attemptId:crypto.randomUUID(),
     options:order.map(qi=>{
       const q=t.questions[qi], variants=shuffle(q.options.map((_,i)=>i));
       if(q.type==='order'&&answerMatches(q,variants)) variants.push(variants.shift());
@@ -164,7 +164,7 @@ function endRun(t,timedOut) {
   if(!scores[run.level] || value.points>scores[run.level].points || (value.points===scores[run.level].points&&value.earned>scores[run.level].earned)) {
     bookmarks[run.key]={...scores,[run.level]:value};save('localStorage','level-records',bookmarks);
   }
-  play('finish');location.replace(route('hasil',t));
+  queueScore(t,value);play('finish');location.replace(route('hasil',t));
 }
 function advanceClock(t) {
   if(run.done) return false;
@@ -239,10 +239,12 @@ function next(t) {
   run.index++;run.draft=[];persistRun();play('tap');quiz(t);focusMain();
 }
 function result(t,s){
-  const {earned,total,points}=performanceFor(t),missing=total-run.answers.length;
+  const score=performanceFor(t);
+  queueScore(t,score);
+  const {earned,total,points}=score,missing=total-run.answers.length;
   const seconds=Math.max(0,Math.ceil(((run.finished||run.deadline)-run.started)/1000));
   main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet result">'+confetti()+'<img class="mascot" src="ikon.svg" alt=""><p class="context">'+context(t)+'</p><h1>'+(run.timedOut?'Waktu habis!':'Kuis selesai!')+'</h1><p>'+esc(t.title)+' · Level '+run.level+' '+levels[run.level-1].name+'</p><div class="points">'+points+' <small style="font-size:1.1rem">/ 100 poin</small></div><p class="result-star">★ '+earned+' bintang</p><p>'+earned+' dari '+total+' soal benar · Waktu '+clockText(seconds)+'</p>'+(missing?'<p>'+missing+' soal belum dijawab. Yuk, pelajari pembahasannya!</p>':'')+
-    '<div class="actions"><button class="bigbtn" data-start="'+run.level+'">Main lagi</button><a class="bigbtn light" href="'+route('bab',t)+'" data-go-level="'+Math.min(3,run.level+1)+'">'+(run.level<3?'Coba level '+(run.level+1):'Pilih level')+'</a>'+btn('Materi lain',subjectHref(s),true)+'</div></section>'+
+    '<p class="player-note">'+(player?esc(player.name)+' · '+statusHtml():'Mode tamu · hasil di perangkat ini.')+'</p><div class="actions"><button class="bigbtn" data-start="'+run.level+'">Main lagi</button><a class="bigbtn light" href="'+route('bab',t)+'" data-go-level="'+Math.min(3,run.level+1)+'">'+(run.level<3?'Coba level '+(run.level+1):'Pilih level')+'</a>'+btn('Materi lain',subjectHref(s),true)+'</div></section>'+
     '<details class="sheet review"><summary>Lihat pembahasan '+total+' soal</summary><ol>'+run.order.map((qi,i)=>{
       const q=t.questions[qi], a=run.answers[i];
       return '<li><b>'+esc(q.prompt)+'</b>'+stimulus(q)+'<p>Jawabanmu: '+esc(responseText(q,a))+'</p>'+(!answerMatches(q,a)?'<p>Jawaban benar: '+esc(responseText(q,q.answer))+'</p>':'')+'<small>'+esc(q.why)+'</small></li>';
@@ -251,7 +253,9 @@ function result(t,s){
 function collection(){
   const cards=[];
   let total=0;
-  for(const t of topics){
+  const recordedKeys=new Set([...Object.keys(records),...Object.keys(bookmarks)]);
+  for(const k of recordedKeys){
+    const t=resolveTopic(k);if(!t)continue;
     for(const [level,v] of Object.entries(levelRecords(t))){
       total+=v.earned;
       cards.push('<a href="'+route('bab',t)+'" data-go-level="'+level+'" class="record"><div><small>'+context(t)+' · Level '+level+'</small><h3>'+esc(t.title)+'</h3></div><span>★ '+v.earned+' / '+v.total+'</span></a>');

@@ -1,10 +1,9 @@
 'use strict';
 
-const topics = [...globalThis.bahasaTopics, ...globalThis.pancasilaTopics].map(prepareTopic);
-const subjects = [
-  { id: 'bahasa', title: 'Bahasa Indonesia', art: 'buku.webp' },
-  { id: 'pancasila', title: 'Pendidikan Pancasila', art: 'bendera.webp' }
-];
+const learningTopics=materialList();
+const topics=learningTopics.concat(makeMixed(learningTopics));
+const subjects=[...new Set(topics.map(t=>t.subject))].map(title=>({id:subjectId(title),title}));
+subjects.push({title:regionSubject,id:subjectId(regionSubject)});
 const main = document.querySelector('#main');
 const paths = {
   map: '<path d="m3 5 6-2 6 2 6-2v15l-6 3-6-3-6 2zM9 3v15m6-13v16"/>',
@@ -23,14 +22,19 @@ function icon(name) {
 function esc(value) {
   return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 }
+function scopedStorageKey(key){
+  const personal=key==='records'||key==='level-records'||key==='run'||key.startsWith('writing-');
+  return 'pulau-v1-'+(personal&&player?'p-'+player.key+'-':'')+key;
+}
 function read(store, key, fallback) {
-  try { return JSON.parse(window[store].getItem('pulau-v1-'+key)) ?? fallback; }
+  try { return JSON.parse(window[store].getItem(scopedStorageKey(key))) ?? fallback; }
   catch { return fallback; }
 }
 function save(store, key, value) {
-  try { window[store].setItem('pulau-v1-'+key,JSON.stringify(value)); } catch { /* Play works without storage. */ }
+  try { window[store].setItem(scopedStorageKey(key),JSON.stringify(value)); } catch { /* Play works without storage. */ }
 }
-let grade = read('localStorage','grade',2) === 4 ? 4 : 2;
+let grade = Number(read('localStorage','grade',2));
+if(!Number.isInteger(grade)||grade<1||grade>12)grade=2;
 let semester = read('localStorage','semester',1) === 2 ? 2 : 1;
 let soundOn = read('localStorage','sound',true) === true;
 let records = read('localStorage','records',{});
@@ -68,26 +72,17 @@ for(const item of document.querySelectorAll('[data-icon]')) item.innerHTML=icon(
 soundControl();
 function key(t){return [t.grade,t.semester,subjects.find(s=>s.title===t.subject).id,t.chapter].join('/');}
 function route(view,t){return '#'+view+'/'+key(t);}
-function subjectHref(s){return '#materi/'+grade+'/'+semester+'/'+s.id;}
+function subjectHref(s){if(s.title===regionSubject)return '#daerah';if(s.id==='kuis-campuran')return '#belajar';return '#materi/'+grade+'/'+semester+'/'+s.id;}
 function context(t){return 'Kelas '+t.grade+' · Semester '+t.semester+' · '+esc(t.subject);}
 function back(href,label){return '<a class="back" href="'+href+'">'+icon('left')+label+'</a>';}
 function btn(label,href,light=false){return '<a class="bigbtn'+(light?' light':'')+'" href="'+href+'">'+label+'</a>';}
 function switcher(type,values,current,label) {
   return '<fieldset><legend>'+label+'</legend><div class="switch '+(type==='semester'?'sem':'')+'">'+values.map(v=>'<button type="button" data-'+type+'="'+v+'" aria-pressed="'+(v===current)+'">'+label+' '+v+'</button>').join('')+'</div></fieldset>';
 }
-function home(){
-  main.innerHTML='<section class="hero"><div class="hero-copy"><span class="chip">'+icon('flag')+' Kuis interaktif SD</span><h1>Petualangan <br><em>Pulau Pintar</em></h1><p>Pilih pelajaranmu, jawab kuis, dan kumpulkan bintang di setiap pulau!</p></div><span class="hero-sticker" aria-hidden="true">✦</span><img class="island" src="pulau.webp" alt="Bintang kecil membaca buku merah di antara dua pohon kelapa."></section>'+
-  '<div class="layout"><aside class="filters" aria-label="Pilihan belajar"><div class="filter-title">'+icon('tune')+' Pilihan belajar</div>'+switcher('grade',[2,4],grade,'Kelas')+switcher('semester',[1,2],semester,'Semester')+'</aside>'+
-  '<section aria-labelledby="pick"><div class="section-top"><h2 id="pick">Mau belajar apa?</h2><small>Kelas '+grade+' · Semester '+semester+'</small></div><div class="subject-grid">'+subjects.map((s,i)=>{
-    const items=topics.filter(t=>t.grade===grade&&t.semester===semester&&t.subject===s.title);
-    const count=items.reduce((sum,t)=>sum+t.questions.length,0);
-    return '<a class="subject '+(i?'green':'')+'" href="'+subjectHref(s)+'"><div><h3>'+s.title+'</h3><div class="eyebrow">'+items.length+' bab · '+count+' soal</div></div><img src="'+s.art+'" alt=""><span class="cardbtn">Pilih materi</span></a>';
-  }).join('')+'</div></section></div>';
-}
 function chapters(s){
   const list=topics.filter(t=>t.grade===grade&&t.semester===semester&&t.subject===s.title);
-  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<p class="context">Kelas '+grade+' · Semester '+semester+'</p><h1 class="view-title">'+s.title+'</h1><p class="intro">Pilih bab, lalu pilih satu dari tiga level tantangan.</p><div class="chapter-list">'+list.map(t=>
-    '<a class="chapter" href="'+route('bab',t)+'"><span class="chapter-mark">'+icon('book')+'</span><div><span class="meta">Bab '+t.chapter+' · '+t.questions.length+' soal</span><h2>'+esc(t.title)+'</h2></div><span class="tail">'+icon('right')+'</span></a>'
+  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<p class="context">Kelas '+grade+' · Semester '+semester+'</p><h1 class="view-title">'+s.title+'</h1><p class="intro">Pilih materi, lalu tentukan level tantanganmu. Urutan semester dapat disesuaikan oleh sekolah.</p>'+subjectBooks(s.title)+'<div class="chapter-list">'+list.map(t=>
+    '<a class="chapter" href="'+route('bab',t)+'"><span class="chapter-mark">'+icon('book')+'</span><div><span class="meta">Materi '+t.chapter+' · '+t.questions.length+' soal</span><h2>'+esc(t.title)+'</h2></div><span class="tail">'+icon('right')+'</span></a>'
   ).join('')+'</div></div>';
 }
 function shuffle(values){
@@ -104,12 +99,19 @@ let activeTopic;
 function render(){
   clearInterval(tickHandle);
   const [view,g,sem,sub,ch]=location.hash.slice(1).split('/');
-  const s=subjects.find(x=>x.id===sub), t=topics.find(x=>x.grade===Number(g)&&x.semester===Number(sem)&&x.subject===s?.title&&x.chapter===Number(ch));
-  if(s&&['2','4'].includes(g)&&['1','2'].includes(sem)){grade=Number(g);semester=Number(sem);save('localStorage','grade',grade);save('localStorage','semester',semester);}
+  const s=subjects.find(x=>x.id===sub), t=resolveTopic([g,sem,sub,ch].join('/'));
+  if(t?.regional){regionIndex=t.provinceNumber-1;districtIndex=t.districtNumber?t.districtNumber-1:-1;}
+  if(s&&/^(?:[1-9]|1[0-2])$/.test(g)&&['1','2'].includes(sem)){grade=Number(g);semester=Number(sem);save('localStorage','grade',grade);save('localStorage','semester',semester);}
   activeTopic=t;
-  document.querySelector('#learnNav').classList.toggle('active',view!=='koleksi');
+
   document.querySelector('#starsNav').classList.toggle('active',view==='koleksi');
-  if(view==='koleksi')collection();
+  document.querySelector('#learnNav').classList.toggle('active',!['koleksi','buku','pemain'].includes(view));
+  document.querySelector('#bookNav').classList.toggle('active',view==='buku');
+  document.querySelector('#playerNav').classList.toggle('active',view==='pemain');
+  if(view==='daerah')regionPage();
+  else if(view==='pemain')playerView();
+  else if(view==='buku')library();
+  else if(view==='koleksi')collection();
   else if(view==='materi'&&s&&String(grade)===g&&String(semester)===sem)chapters(s);
   else if(t&&view==='bab')chapter(t,s);
   else if(t&&['kuis','hasil'].includes(view)){
@@ -126,7 +128,8 @@ main.addEventListener('click',event=>{
   const el=event.target.closest('button');if(!el)return;
   if(el.hasAttribute('data-grade')||el.hasAttribute('data-semester')){
     if(el.dataset.grade)grade=Number(el.dataset.grade);else semester=Number(el.dataset.semester);
-    save('localStorage','grade',grade);save('localStorage','semester',semester);play('tap');home();
+    save('localStorage','grade',grade);save('localStorage','semester',semester);play('tap');
+    if(location.hash==='#daerah')regionPage();else home();
     main.querySelector(el.dataset.grade?'[data-grade="'+grade+'"]':'[data-semester="'+semester+'"]').focus({preventScroll:true});
   } else if(el.dataset.level && activeTopic){
     selectedLevel=Number(el.dataset.level);
@@ -148,3 +151,4 @@ window.addEventListener('pageshow',checkVisibleClock);
 document.querySelector('.skip').addEventListener('click', event=>{event.preventDefault();main.focus();});
 window.addEventListener('hashchange',()=>{render();focusMain();});
 render();
+if(player)syncPlayer(player);

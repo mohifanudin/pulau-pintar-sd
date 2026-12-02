@@ -1,0 +1,68 @@
+const SITE_ORIGIN = 'https://mohifanudin.github.io';
+const SESSION_KEY = /^[a-f0-9]{64}$/;
+const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const NICKNAME = /^[\p{L}\p{M}\p{N} .'’_-]{1,32}$/u;
+const TOPIC = /^(?:[1-9]|1[0-2])\/[12]\/[a-z0-9-]{1,140}\/[1-9]\d{0,3}$/;
+
+async function execSql(env, sql, values) {
+  const args = values.map(value => typeof value === 'number' ?
+    {type:'integer',value:String(value)} : {type:'text',value});
+  const res = await fetch(env.TURSO_URL+'/v2/pipeline',{
+    method:'POST',headers:{Authorization:'Bearer '+env.TURSO_TOKEN,'Content-Type':'application/json'},
+    body:JSON.stringify({requests:[{type:'execute',stmt:{sql,args}},{type:'close'}]})
+  });
+  if (!res.ok) throw Error('Storage unavailable');
+  const result=(await res.json()).results[0];
+  if(result.type!=='ok')throw Error('Storage unavailable');
+  return result.response.result;
+}
+export default {
+  async fetch(req, env) {
+    const origin=req.headers.get('Origin'), route=new URL(req.url).pathname;
+    const cors={'Access-Control-Allow-Origin':SITE_ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS',
+      'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Max-Age':'600',Vary:'Origin',
+      'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+    const reply=(status,data)=>Response.json(data,{status,headers:cors});
+    if(origin!==SITE_ORIGIN)return reply(403,{ok:false});
+    if(!['/pemain','/hasil','/riwayat'].includes(route))return reply(404,{ok:false});
+    if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
+    if(req.method!=='POST'||!req.headers.get('Content-Type')?.startsWith('application/json'))return reply(400,{ok:false});
+    const secret=(req.headers.get('Authorization')||'').replace(/^Bearer /,'');
+    if(!SESSION_KEY.test(secret))return reply(401,{ok:false});
+    if(Number(req.headers.get('content-length'))>2048)return reply(413,{ok:false});
+    let data;
+    try {
+      const reader=req.body?.getReader(); if(!reader)return reply(400,{ok:false});
+      const chunks=[];let size=0;
+      for(;;){const {value,done}=await reader.read();if(done)break;size+=value.length;
+        if(size>2048){await reader.cancel();return reply(413,{ok:false});}chunks.push(value);}
+      data=JSON.parse(await new Blob(chunks).text());
+      if(!data||typeof data!=='object'||Array.isArray(data))return reply(400,{ok:false});
+    } catch {return reply(400,{ok:false});}
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret));
+    const id=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+    try {
+      if(route==='/pemain'){
+        const name=typeof data.name==='string'?data.name.normalize('NFC').trim():'';
+        if(!NICKNAME.test(name))return reply(400,{ok:false});
+        await execSql(env,'INSERT INTO players(player_key,nickname) VALUES (?,?) ON CONFLICT(player_key) DO NOTHING',[id,name]);
+      } else if(route==='/hasil'){
+        const {attempt,topic,level,correct,total}=data;
+        if(!UUID.test(attempt)||!TOPIC.test(topic)||![1,2,3].includes(level)||
+          !Number.isInteger(total)||total<1||total>200||!Number.isInteger(correct)||correct<0||correct>total)return reply(400,{ok:false});
+        const result=await execSql(env,
+          'INSERT INTO attempts(player_key,attempt_id,topic,level,correct,total) SELECT player_key,?,?,?,?,? FROM players WHERE player_key=? ON CONFLICT(player_key,attempt_id) DO NOTHING',
+          [attempt,topic,level,correct,total,id]);
+        // Distinguish a retried, already saved result from a missing profile.
+        if(!result.affected_row_count){
+          const saved=await execSql(env,'SELECT 1 FROM attempts WHERE player_key=? AND attempt_id=?',[id,attempt]);
+          if(!saved.rows.length)return reply(409,{ok:false});
+        }
+      } else {
+        const result=await execSql(env,'SELECT topic,level,correct,total,recorded_at FROM attempts WHERE player_key=? ORDER BY recorded_at DESC,attempt_id DESC LIMIT 15',[id]);
+        return reply(200,{ok:true,history:result.rows.map(r=>r.map(c=>c.value))});
+      }
+      return reply(200,{ok:true});
+    } catch {return reply(503,{ok:false});}
+  }
+};

@@ -1,0 +1,141 @@
+'use strict';
+function materialList(){
+  const existing=[...bahasaTopics,...pancasilaTopics].map(prepareTopic);
+  const extra=[globalThis.kurikulumSD,globalThis.kurikulumSMP,globalThis.kurikulumSMA,globalThis.pendalamanIslam,globalThis.kurikulumSMK].filter(Array.isArray).flat();
+  return existing.concat(extra,pendalamanMatematika(globalThis.kurikulumSMA||[]));
+}
+function schoolStage(n){return n<=6?'SD':n<=9?'SMP':'SMA/SMK';}
+function subjectId(title){
+  if(title==='Bahasa Indonesia')return 'bahasa';
+  if(title==='Pendidikan Pancasila')return 'pancasila';
+  return title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+}
+function subjectGroup(t){
+  if(/agama|kepercayaan/i.test(t.subject))return 'Agama Islam';
+  if(t.subject.startsWith('SMK · '))return 'Kejuruan SMK';
+  if(/seni|prakarya/i.test(t.subject))return 'Seni & prakarya';
+  return t.optional?'Pilihan':'Umum';
+}
+function availableTopics(){return topics.filter(t=>t.grade===grade&&t.semester===semester&&!t.mix);}
+function gradeSelect(){
+  return '<label class="pick-grade">Kelas<select data-school-grade>'+[[1,6],[7,9],[10,12]].map(([start,end])=>
+    '<optgroup label="'+schoolStage(start)+'">'+Array.from({length:end-start+1},(_,i)=>{const n=start+i;return '<option value="'+n+'" '+(grade===n?'selected':'')+'>'+schoolStage(n)+' · Kelas '+n+'</option>';}).join('')+'</optgroup>').join('')+'</select></label>';
+}
+function groupIcon(name){
+  if(/matematika|fisika|kimia|ekonomi/i.test(name))return '∑';
+  if(/seni|musik|tari|teater/i.test(name))return '♪';
+  if(/bahasa/i.test(name))return 'Aa';
+  if(/informatika|koding/i.test(name))return '{ }';
+  if(/agama|kepercayaan/i.test(name))return '✧';
+  return '✦';
+}
+let subjectFilter='Semua', subjectSearch='';
+function subjectCards(){
+  const byTitle=new Map();
+  for(const t of availableTopics()){
+    if(!byTitle.has(t.subject))byTitle.set(t.subject,[]);
+    byTitle.get(t.subject).push(t);
+  }
+  const rows=[...byTitle].filter(([name,items])=>(subjectFilter==='Semua'||subjectGroup(items[0])===subjectFilter)&&name.toLocaleLowerCase('id').includes(subjectSearch.toLocaleLowerCase('id').trim()));
+  const label=rows.length+' pelajaran';
+  return '<p class="meta found-count" role="status">'+label+'</p><div class="course-grid">'+rows.map(([title,items])=>{
+    const id=subjectId(title), count=items.reduce((a,t)=>a+t.questions.length,0);
+    const art=id==='bahasa'?'buku.webp':id==='pancasila'?'bendera.webp':'';
+    return '<a class="course" href="'+subjectHref({id})+'"><span class="course-icon" aria-hidden="true">'+(art?'<img src="'+art+'" alt="">':groupIcon(title))+'</span>'+
+      '<span><b>'+esc(title)+'</b><small>'+items.length+' materi · '+count+' soal'+(items[0].optional?' · Pilihan':'')+'</small></span></a>';
+  }).join('')+'</div>'+(rows.length?'':'<p>Belum ada pelajaran yang cocok. Coba kata lain atau pilih Semua.</p>');
+}
+function home(){
+  const stage=schoolStage(grade), groups=[...new Set(availableTopics().map(subjectGroup))];
+  if(subjectFilter!=='Semua'&&!groups.includes(subjectFilter))subjectFilter='Semua';
+  main.innerHTML='<section class="hero"><div class="hero-copy"><span class="chip">'+icon('flag')+' SD · SMP · SMA/SMK</span><h1>Petualangan <br><em>Pulau Pintar</em></h1><p>Pilih kelasmu, pelajari materi, lalu coba tiga level tantangan.</p></div><span class="hero-sticker" aria-hidden="true">✦</span><img class="island" src="pulau.webp" alt="Bintang kecil membaca buku di pulau."></section>'+
+    '<div class="catalog-layout"><aside class="study-controls"><h2>Pilihan belajar</h2>'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+
+    '<div class="identity-summary"><strong>'+esc(player?player.name:'Bermain sebagai tamu')+'</strong><a href="#pemain">'+(player?'Kelola pemain':'Isi nama pemain')+'</a></div>'+
+    '<a class="study-link" href="#daerah">'+icon('map')+' Jelajah daerah Indonesia</a><a class="study-link" href="#buku">'+icon('book')+' Buku resmi kelas '+grade+'</a>'+
+    '<a class="study-link" href="#bab/'+grade+'/'+semester+'/kuis-campuran/1">'+icon('star')+' Kuis campuran</a></aside>'+
+    '<section><div class="section-top"><h2>Mau belajar apa?</h2><small>'+stage+' · Kelas '+grade+' · Semester '+semester+'</small></div>'+
+    '<label class="sr-only" for="filter-subject">Cari pelajaran</label><input type="search" id="filter-subject" class="search-box" placeholder="Cari pelajaran…" value="'+esc(subjectSearch)+'">'+
+    '<div class="filter-chips">'+['Semua',...groups].map(g=>'<button type="button" data-filter="'+esc(g)+'" aria-pressed="'+(g===subjectFilter)+'">'+esc(g)+'</button>').join('')+'</div><div id="course-results">'+subjectCards()+'</div></section></div>';
+}
+let bookSearch='', bookKind='Semua';
+function libraryRows(){
+  const all=pustakaResmi.filter(([n])=>n===grade);
+  const rows=all.filter(([,title,,who,fmt,track])=>(bookKind==='Semua'||[who,fmt,track].includes(bookKind))&&title.toLowerCase().includes(bookSearch.trim().toLowerCase()));
+  return '<p class="meta found-count" role="status">'+rows.length+' bahan belajar kelas '+grade+'</p><div class="book-list">'+rows.map(([,title,slug,who,fmt,track])=>
+    '<a class="book-row" href="https://buku.kemendikdasmen.go.id/katalog/'+slug+'" target="_blank" rel="noopener"><span class="chapter-mark">'+icon('book')+'</span><span><b>'+esc(title)+'</b><small>'+who+' · '+fmt+(track==='SMK'?' · Kejuruan':'')+'</small></span></a>').join('')+'</div>'+(rows.length?'':'<p>Tidak ada judul yang cocok dengan pencarian ini.</p>');
+}
+function library(){
+  const all=pustakaResmi.filter(([n])=>n===grade);
+  const kinds=['Semua','Siswa','Guru','Audio','Interaktif','SMK'].filter(k=>k==='Semua'||all.some(r=>r.slice(3).includes(k)));
+  if(!kinds.includes(bookKind))bookKind='Semua';
+  main.innerHTML='<div class="inner">'+back('#belajar','Ruang belajar')+'<section class="sheet"><h1>Perpustakaan buku resmi</h1><p class="intro">Buka buku siswa, panduan guru, dan bahan belajar dari Sistem Informasi Perbukuan Indonesia.</p><div class="library-controls">'+gradeSelect()+'<label>Cari judul<input id="book-query" class="search-box" type="search" placeholder="Judul atau mata pelajaran…" value="'+esc(bookSearch)+'"></label></div><div class="filter-chips">'+kinds.map(k=>'<button type="button" data-book-kind="'+esc(k)+'" aria-pressed="'+(k===bookKind)+'">'+k+'</button>').join('')+'</div><div id="library-results">'+libraryRows()+'</div></section></div>';
+}
+function makeMixed(all){
+  const rounds=[];
+  for(let g=1;g<=12;g++)for(let sem=1;sem<=2;sem++){
+    const eligible=all.filter(t=>t.grade===g&&t.semester===sem&&subjectGroup(t)==='Umum');
+    if(!eligible.length)continue;
+    const skills=[...new Set(eligible.map(t=>t.subject))];
+    const questions=eligible.flatMap(t=>t.questions.map(q=>({...q,skill:t.subject,originTopic:t.title})));
+    rounds.push({grade:g,semester:sem,chapter:1,subject:'Kuis Campuran',title:'Tantangan lintas pelajaran',mix:true,
+      summary:'Selesaikan sampai delapan soal dari beberapa pelajaran umum. Mata pelajaran dan urutan soal diundi tiap kali kamu bermain.',skills,questions});
+  }
+  return rounds;
+}
+function pickRound(t,level){
+  const pool=shuffle(indicesAtLevel(t,level));
+  if(!t.mix)return pool;
+  const groups=new Map();
+  for(const qi of pool){const name=t.questions[qi].skill;if(!groups.has(name))groups.set(name,[]);groups.get(name).push(qi);}
+  const order=[], subjects=shuffle([...groups.values()]);
+  while(order.length<Math.min(8,pool.length)){
+    for(const choices of subjects){if(choices.length)order.push(choices.pop());if(order.length===8)break;}
+  }
+  return shuffle(order);
+}
+function roundSize(t,lv){const size=indicesAtLevel(t,lv).length;return t.mix?Math.min(8,size):size;}
+function studySource(t){
+  if(t.mix)return '<a class="study-link" href="#buku">Buka buku resmi kelas '+t.grade+'</a>';
+  const html=[];
+  if(t.regional)html.push('<a href="'+esc(t.districtNumber?daerahIndonesia[t.provinceNumber-1].districts[t.districtNumber-1][1]:daerahIndonesia[t.provinceNumber-1].url)+'" target="_blank" rel="noopener">Data wilayah Kemendikdasmen</a>');
+  if(t.sourceUrl && /^https:\/\//.test(t.sourceUrl))html.push('<a target="_blank" rel="noopener" href="'+esc(t.sourceUrl)+'">'+esc(t.sourceTitle||'Sumber resmi')+'</a>');
+  html.push('<a href="#buku">Perpustakaan kelas '+t.grade+'</a>');
+  return '<p class="source-links">'+html.join(' · ')+'</p>';
+}
+document.addEventListener('change',e=>{
+  if(!e.target.matches('[data-school-grade]'))return;
+  grade=Number(e.target.value);save('localStorage','grade',grade);subjectSearch='';subjectFilter='Semua';bookSearch='';bookKind='Semua';
+  if(location.hash==='#buku')library();else if(location.hash==='#daerah')regionPage();else home();
+  main.querySelector('[data-school-grade]')?.focus();
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='filter-subject'){subjectSearch=e.target.value;document.querySelector('#course-results').innerHTML=subjectCards();}
+  if(e.target.id==='book-query'){bookSearch=e.target.value;document.querySelector('#library-results').innerHTML=libraryRows();}
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.filter){subjectFilter=b.dataset.filter;home();main.querySelector('[data-filter][aria-pressed=true]')?.focus({preventScroll:true});}
+  if(b.dataset.bookKind){bookKind=b.dataset.bookKind;library();main.querySelector('[data-book-kind][aria-pressed=true]')?.focus({preventScroll:true});}
+});
+
+
+function resolveTopic(k){
+  const [g,term,sub,num]=k.split('/');
+  if(sub===subjectId(regionSubject))return regionTopic(Number(g),Number(term),Number(num));
+  return topics.find(t=>t.grade===Number(g)&&t.semester===Number(term)&&subjectId(t.subject)===sub&&t.chapter===Number(num));
+}
+function subjectBooks(name){
+  const plain=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const n=plain(name);
+  const aliases=n.includes('agama islam')?['agama islam']:n.includes('ilmu pengetahuan alam dan sosial')?['ipas']:
+    n.includes('jasmani')?['pjok']:n.includes('ilmu pengetahuan sosial')?['ips']:n.includes('ilmu pengetahuan alam')?['ipa']:[n];
+  const rows=pustakaResmi.filter(r=>r[0]===grade && aliases.some(a=>plain(r[6])===a||plain(r[1]).includes(a))).sort((a,b)=>Number(b[3]==='Siswa')-Number(a[3]==='Siswa'));
+  if(!rows.length)return '<p class="source-links"><a href="#buku">Buka perpustakaan kelas '+grade+'</a></p>';
+  return '<details class="skill-list related-books"><summary>Bacaan resmi untuk pelajaran ini ('+rows.length+')</summary><ul>'+rows.map(r=>'<li><a href="https://buku.kemendikdasmen.go.id/katalog/'+r[2]+'" rel="noopener" target="_blank">'+esc(r[1])+'</a></li>').join('')+'</ul></details>';
+}
+
+function readingNotes(t){
+  if(!t.submaterials?.length)return '';
+  return '<details class="skill-list reading-notes"><summary>Baca penjelasan per submateri ('+t.submaterials.length+')</summary>'+t.submaterials.map(m=>
+    '<article><h3>'+esc(m.title)+'</h3><p>'+esc(m.summary)+'</p>'+(m.sourceUrl?.startsWith('https://')?'<a href="'+esc(m.sourceUrl)+'" target="_blank" rel="noopener">'+esc(m.sourceTitle||'Buku rujukan')+'</a>':'')+'</article>').join('')+'</details>';
+}
