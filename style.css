@@ -82,3 +82,6 @@ select{width:100%}.search-box{width:100%}select:focus-visible,input:focus-visibl
 @media(max-width:620px){.course-grid{grid-template-columns:1fr}.library-controls{grid-template-columns:1fr}.study-controls{padding:13px}.study-controls .study-link,.study-controls .identity-summary{font-size:.83rem}.top nav{width:100%;justify-content:space-between}.top nav a{font-size:.78rem;gap:4px;padding:6px}.course{min-height:58px}.library-controls select{max-width:100%}.player-form .bigbtn{font-size:.9rem}}
 
 .reading-notes{margin-bottom:9px}.reading-notes article{margin:14px 0}.reading-notes h3{font-size:1.08rem}.reading-notes a{font-weight:750;color:var(--purple);text-decoration:underline}.summary p{white-space:pre-line}
+[lang=ar]{font-family:"Noto Naskh Arabic","Traditional Arabic","Geeza Pro","Segoe UI",Tahoma,serif;font-size:1.13em;line-height:1.85;letter-spacing:normal;font-weight:500}
+.answer-text{min-width:0;overflow-wrap:anywhere;text-align:start}
+.islam-course{margin:1.35rem 0}.islam-course h2{font-size:1.2rem;margin-bottom:.5rem}.islam-course .book-row{display:flex;justify-content:space-between;align-items:center;margin:.4rem 0;gap:.6rem}

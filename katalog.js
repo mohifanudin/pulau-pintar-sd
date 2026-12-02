@@ -2,7 +2,9 @@
 function materialList(){
   const existing=[...bahasaTopics,...pancasilaTopics].map(prepareTopic);
   const extra=[globalThis.kurikulumSD,globalThis.kurikulumSMP,globalThis.kurikulumSMA,globalThis.pendalamanIslam,globalThis.kurikulumSMK].filter(Array.isArray).flat();
-  return existing.concat(extra,pendalamanMatematika(globalThis.kurikulumSMA||[]));
+  const arab=(globalThis.materiBahasaArab||[]).map(t=>t.grade<11&&t.chapter===2?{...t,chapter:1}:t);
+  return existing.concat(extra.map(extendIslamTopic),pendalamanMatematika(globalThis.kurikulumSMA||[]),
+    arab,globalThis.materiQuran||[],globalThis.paiMenengahBaru||[]);
 }
 function schoolStage(n){return n<=6?'SD':n<=9?'SMP':'SMA/SMK';}
 function subjectId(title){
@@ -11,7 +13,7 @@ function subjectId(title){
   return title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 }
 function subjectGroup(t){
-  if(/agama|kepercayaan/i.test(t.subject))return 'Agama Islam';
+  if(islamSubjects.includes(t.subject))return 'Agama Islam';
   if(t.subject.startsWith('SMK · '))return 'Kejuruan SMK';
   if(/seni|prakarya/i.test(t.subject))return 'Seni & prakarya';
   return t.optional?'Pilihan':'Umum';
@@ -51,24 +53,30 @@ function home(){
   main.innerHTML='<section class="hero"><div class="hero-copy"><span class="chip">'+icon('flag')+' SD · SMP · SMA/SMK</span><h1>Petualangan <br><em>Pulau Pintar</em></h1><p>Pilih kelasmu, pelajari materi, lalu coba tiga level tantangan.</p></div><span class="hero-sticker" aria-hidden="true">✦</span><img class="island" src="pulau.webp" alt="Bintang kecil membaca buku di pulau."></section>'+
     '<div class="catalog-layout"><aside class="study-controls"><h2>Pilihan belajar</h2>'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+
     '<div class="identity-summary"><strong>'+esc(player?player.name:'Bermain sebagai tamu')+'</strong><a href="#pemain">'+(player?'Kelola pemain':'Isi nama pemain')+'</a></div>'+
-    '<a class="study-link" href="#daerah">'+icon('map')+' Jelajah daerah Indonesia</a><a class="study-link" href="#buku">'+icon('book')+' Buku resmi kelas '+grade+'</a>'+
+    '<a class="study-link" href="#islam">'+icon('book')+' Ruang belajar Islam</a><a class="study-link" href="#daerah">'+icon('map')+' Jelajah daerah Indonesia</a><a class="study-link" href="#buku">'+icon('book')+' Buku resmi kelas '+grade+'</a>'+
     '<a class="study-link" href="#bab/'+grade+'/'+semester+'/kuis-campuran/1">'+icon('star')+' Kuis campuran</a></aside>'+
     '<section><div class="section-top"><h2>Mau belajar apa?</h2><small>'+stage+' · Kelas '+grade+' · Semester '+semester+'</small></div>'+
     '<label class="sr-only" for="filter-subject">Cari pelajaran</label><input type="search" id="filter-subject" class="search-box" placeholder="Cari pelajaran…" value="'+esc(subjectSearch)+'">'+
     '<div class="filter-chips">'+['Semua',...groups].map(g=>'<button type="button" data-filter="'+esc(g)+'" aria-pressed="'+(g===subjectFilter)+'">'+esc(g)+'</button>').join('')+'</div><div id="course-results">'+subjectCards()+'</div></section></div>';
 }
 let bookSearch='', bookKind='Semua';
+function booksForGrade(){
+  return pustakaResmi.concat(bukuMadrasah).filter(row=>row[0]===grade);
+}
+function bookUrl(ref){
+  return ref.startsWith('https://cms2025.kemenag.go.id/')?ref:'https://buku.kemendikdasmen.go.id/katalog/'+ref;
+}
 function libraryRows(){
-  const all=pustakaResmi.filter(([n])=>n===grade);
+  const all=booksForGrade();
   const rows=all.filter(([,title,,who,fmt,track])=>(bookKind==='Semua'||[who,fmt,track].includes(bookKind))&&title.toLowerCase().includes(bookSearch.trim().toLowerCase()));
   return '<p class="meta found-count" role="status">'+rows.length+' bahan belajar kelas '+grade+'</p><div class="book-list">'+rows.map(([,title,slug,who,fmt,track])=>
-    '<a class="book-row" href="https://buku.kemendikdasmen.go.id/katalog/'+slug+'" target="_blank" rel="noopener"><span class="chapter-mark">'+icon('book')+'</span><span><b>'+esc(title)+'</b><small>'+who+' · '+fmt+(track==='SMK'?' · Kejuruan':'')+'</small></span></a>').join('')+'</div>'+(rows.length?'':'<p>Tidak ada judul yang cocok dengan pencarian ini.</p>');
+    '<a class="book-row" href="'+esc(bookUrl(slug))+'" target="_blank" rel="noopener"><span class="chapter-mark">'+icon('book')+'</span><span><b>'+esc(title)+'</b><small>'+who+' · '+fmt+(track==='SMK'?' · Kejuruan':track==='Madrasah'?' · Kemenag':'')+'</small></span></a>').join('')+'</div>'+(rows.length?'':'<p>Tidak ada judul yang cocok dengan pencarian ini.</p>');
 }
 function library(){
-  const all=pustakaResmi.filter(([n])=>n===grade);
-  const kinds=['Semua','Siswa','Guru','Audio','Interaktif','SMK'].filter(k=>k==='Semua'||all.some(r=>r.slice(3).includes(k)));
+  const all=booksForGrade();
+  const kinds=['Semua','Siswa','Guru','Audio','Interaktif','SMK','Madrasah'].filter(k=>k==='Semua'||all.some(r=>r.slice(3).includes(k)));
   if(!kinds.includes(bookKind))bookKind='Semua';
-  main.innerHTML='<div class="inner">'+back('#belajar','Ruang belajar')+'<section class="sheet"><h1>Perpustakaan buku resmi</h1><p class="intro">Buka buku siswa, panduan guru, dan bahan belajar dari Sistem Informasi Perbukuan Indonesia.</p><div class="library-controls">'+gradeSelect()+'<label>Cari judul<input id="book-query" class="search-box" type="search" placeholder="Judul atau mata pelajaran…" value="'+esc(bookSearch)+'"></label></div><div class="filter-chips">'+kinds.map(k=>'<button type="button" data-book-kind="'+esc(k)+'" aria-pressed="'+(k===bookKind)+'">'+k+'</button>').join('')+'</div><div id="library-results">'+libraryRows()+'</div></section></div>';
+  main.innerHTML='<div class="inner">'+back('#belajar','Ruang belajar')+'<section class="sheet"><h1>Perpustakaan buku resmi</h1><p class="intro">Buka buku siswa, panduan guru, dan bahan belajar dari SIBI dan Kementerian Agama.</p><div class="library-controls">'+gradeSelect()+'<label>Cari judul<input id="book-query" class="search-box" type="search" placeholder="Judul atau mata pelajaran…" value="'+esc(bookSearch)+'"></label></div><div class="filter-chips">'+kinds.map(k=>'<button type="button" data-book-kind="'+esc(k)+'" aria-pressed="'+(k===bookKind)+'">'+k+'</button>').join('')+'</div><div id="library-results">'+libraryRows()+'</div></section></div>';
 }
 function makeMixed(all){
   const rounds=[];
@@ -99,13 +107,14 @@ function studySource(t){
   const html=[];
   if(t.regional)html.push('<a href="'+esc(t.districtNumber?daerahIndonesia[t.provinceNumber-1].districts[t.districtNumber-1][1]:daerahIndonesia[t.provinceNumber-1].url)+'" target="_blank" rel="noopener">Data wilayah Kemendikdasmen</a>');
   if(t.sourceUrl && /^https:\/\//.test(t.sourceUrl))html.push('<a target="_blank" rel="noopener" href="'+esc(t.sourceUrl)+'">'+esc(t.sourceTitle||'Sumber resmi')+'</a>');
+  if(t.verseSourceUrl==='https://tanzil.net')html.push('<a target="_blank" rel="noopener" href="https://tanzil.net">'+esc(t.verseSourceTitle)+'</a>');
   html.push('<a href="#buku">Perpustakaan kelas '+t.grade+'</a>');
   return '<p class="source-links">'+html.join(' · ')+'</p>';
 }
 document.addEventListener('change',e=>{
   if(!e.target.matches('[data-school-grade]'))return;
   grade=Number(e.target.value);save('localStorage','grade',grade);subjectSearch='';subjectFilter='Semua';bookSearch='';bookKind='Semua';
-  if(location.hash==='#buku')library();else if(location.hash==='#daerah')regionPage();else home();
+  if(location.hash==='#buku')library();else if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else home();
   main.querySelector('[data-school-grade]')?.focus();
 });
 document.addEventListener('input',e=>{
@@ -129,13 +138,13 @@ function subjectBooks(name){
   const n=plain(name);
   const aliases=n.includes('agama islam')?['agama islam']:n.includes('ilmu pengetahuan alam dan sosial')?['ipas']:
     n.includes('jasmani')?['pjok']:n.includes('ilmu pengetahuan sosial')?['ips']:n.includes('ilmu pengetahuan alam')?['ipa']:[n];
-  const rows=pustakaResmi.filter(r=>r[0]===grade && aliases.some(a=>plain(r[6])===a||plain(r[1]).includes(a))).sort((a,b)=>Number(b[3]==='Siswa')-Number(a[3]==='Siswa'));
+  const rows=booksForGrade().filter(r=>aliases.some(a=>plain(r[6])===a||plain(r[1]).includes(a))).sort((a,b)=>Number(b[3]==='Siswa')-Number(a[3]==='Siswa'));
   if(!rows.length)return '<p class="source-links"><a href="#buku">Buka perpustakaan kelas '+grade+'</a></p>';
-  return '<details class="skill-list related-books"><summary>Bacaan resmi untuk pelajaran ini ('+rows.length+')</summary><ul>'+rows.map(r=>'<li><a href="https://buku.kemendikdasmen.go.id/katalog/'+r[2]+'" rel="noopener" target="_blank">'+esc(r[1])+'</a></li>').join('')+'</ul></details>';
+  return '<details class="skill-list related-books"><summary>Bacaan resmi untuk pelajaran ini ('+rows.length+')</summary><ul>'+rows.map(r=>'<li><a href="'+esc(bookUrl(r[2]))+'" rel="noopener" target="_blank">'+esc(r[1])+'</a></li>').join('')+'</ul></details>';
 }
 
 function readingNotes(t){
   if(!t.submaterials?.length)return '';
   return '<details class="skill-list reading-notes"><summary>Baca penjelasan per submateri ('+t.submaterials.length+')</summary>'+t.submaterials.map(m=>
-    '<article><h3>'+esc(m.title)+'</h3><p>'+esc(m.summary)+'</p>'+(m.sourceUrl?.startsWith('https://')?'<a href="'+esc(m.sourceUrl)+'" target="_blank" rel="noopener">'+esc(m.sourceTitle||'Buku rujukan')+'</a>':'')+'</article>').join('')+'</details>';
+    '<article><h3>'+quizText(m.title)+'</h3><p>'+quizText(m.summary)+'</p>'+(m.sourceUrl?.startsWith('https://')?'<a href="'+esc(m.sourceUrl)+'" target="_blank" rel="noopener">'+esc(m.sourceTitle||'Buku rujukan')+'</a>':'')+'</article>').join('')+'</details>';
 }
