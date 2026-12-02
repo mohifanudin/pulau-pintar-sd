@@ -107,7 +107,7 @@ function chapter(t,s) {
   const n=roundSize(t,selectedLevel);
   const resume=validRun(t)&&!run.done&&run.level===selectedLevel;
   const resumeLink=resume?btn(Date.now()>=run.deadline&&!run.lastAnsweredAt?'Lihat hasil kuis sebelumnya':'Lanjutkan kuis',route('kuis',t)):'';
-  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet"><p class="context">'+context(t)+'</p><h1>'+quizText(t.title)+'</h1><p class="meta">Materi '+t.chapter+(t.pages?' · Buku halaman '+esc(t.pages):'')+' · '+(t.mix?'Soal dari beberapa pelajaran':t.questions.length+' soal')+'</p>'+studySource(t)+
+  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet"><p class="context">'+context(t)+'</p><h1>'+quizText(t.title)+'</h1><p class="meta">'+(t.bookChapter?'Bab buku '+t.bookChapter:'Materi '+t.chapter)+(t.pages?' · Buku halaman '+esc(t.pages):'')+' · '+(t.mix?'Soal dari beberapa pelajaran':t.questions.length+' soal')+'</p>'+studySource(t)+
   '<div class="summary"><b>Yuk, ingat dulu!</b><p>'+quizText(t.summary)+'</p></div>'+
   readingNotes(t)+'<details class="skill-list"><summary>Materi yang dilatih ('+t.skills.length+')</summary><ul>'+t.skills.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>'+
   '<h2 class="choose-title">Pilih level tantangan</h2><div class="level-grid">'+levelButtons+'</div>'+
@@ -191,7 +191,7 @@ function answerPanel(t){
     const pos=selection.indexOf(n), selected=pos!==-1;
     const good=response&&(q.type==='order'?selected&&q.answer[pos]===n:q.answer.includes(n));
     const state=response?(good?'good':selected?'miss':''):(selected?'picked':'');
-    const marker=q.type==='order'?(selected?String(pos+1):'·'):q.type==='multi'?(selected?'✓':'□'):'ABCD'[i];
+    const marker=q.type==='order'?(selected?String(pos+1):'·'):q.type==='multi'?(selected?'✓':'□'):String.fromCharCode(65+i);
     return '<button type="button" data-choice="'+n+'" class="answer '+state+'" aria-pressed="'+selected+'" '+(response?'disabled':'')+'><span class="letter" aria-hidden="true">'+marker+'</span>'+
       (q.type==='order'&&selected?'<span class="sr-only">Urutan '+(pos+1)+'. </span>':'')+'<span class="answer-text">'+quizText(q.options[n])+'</span>'+(good?icon('check'):state==='miss'?icon('cross'):'')+'</button>';
   }).join('');
@@ -204,11 +204,16 @@ function answerPanel(t){
   }
   return '<p class="answer-rule">'+instructions[q.type]+'</p><div class="answers">'+buttons+'</div>'+controls;
 }
+function questionHeading(prompt){
+  const cut=prompt.lastIndexOf('\n');
+  if(cut<0)return quizText(prompt);
+  return '<span class="problem-context">'+quizText(prompt.slice(0,cut))+'</span>\n'+quizText(prompt.slice(cut+1));
+}
 function quiz(t) {
   const q=t.questions[run.order[run.index]], n=run.order.length;
   main.innerHTML='<div class="inner">'+back(route('bab',t),'Kembali ke materi')+'<section class="sheet"><div class="quiz-head"><p class="context">'+context(t)+'</p><div class="quiz-badges"><span class="chip">'+icon('star')+' '+performanceFor(t).points+' poin</span><span class="timer">Sisa waktu <b role="timer" data-clock></b></span></div></div>'+
     '<p class="time-note" aria-live="polite" data-time-note></p><div class="scoreline"><span>Soal '+(run.index+1)+' dari '+n+'</span><span class="meta">Level '+run.level+' · '+levels[run.level-1].name+'</span></div><div class="track"><span style="width:'+(100*(run.index+1)/n)+'%"></span></div>'+
-    (q.skill&&!islamSubjects.includes(t.subject)?'<p class="skill-name">'+esc(q.skill)+'</p>':'')+stimulus(q)+'<h1 class="question">'+quizText(q.prompt)+'</h1><div id="response-panel">'+answerPanel(t)+'</div></section></div>';
+    (run.answers[run.index]&&q.skill&&!islamSubjects.includes(t.subject)?'<p class="skill-name">'+esc(q.skill)+'</p>':'')+stimulus(q)+'<h1 class="question">'+questionHeading(q.prompt)+'</h1><div id="response-panel">'+answerPanel(t)+'</div></section></div>';
   clearInterval(tickHandle);
   if(advanceClock(t)&&!run.lastAnsweredAt) tickHandle=setInterval(()=>advanceClock(t),250);
 }

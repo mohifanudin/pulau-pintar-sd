@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const context = vm.createContext({document:{addEventListener(){}}});
 const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
-const required = /^(bahasa|pancasila|kurikulum|islam-|pai-|arab-|quran-|ruang-islam|kejuruan|matematika-sma|katalog|tantangan)/;
+const required = /^(bahasa|pancasila|kurikulum|islam-|pai-|arab-|quran-|ruang-islam|kejuruan|matematika-|kasus-smk|latihan-smk|lengkap-|katalog|tantangan)/;
 for(const [,file] of html.matchAll(/<script defer src="([^"?]+)(?:\?[^"]*)?"><\/script>/g)){
   if(required.test(file))vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context,{filename:file});
 }

@@ -41,7 +41,9 @@ function regionTopic(g,s,ch){
   const others=daerahIndonesia.filter(p=>p!==region);
   const ds=region.districts, first=ds[(g+s-2)%ds.length][0], second=ds[(g+s-1)%ds.length][0];
   const outside=others[(g+ch)%others.length], otherDistrict=outside.districts.find(([name])=>!ds.some(([n])=>n===name))[0];
-  const work=region.works[(g*2+s-3)%region.works.length], alt=region.works[(g*2+s-2)%region.works.length];
+  const pos=(g*2+s-3)%region.works.length, work=region.works[pos];
+  let alt=region.works[(pos+1)%region.works.length];
+  if(alt[0]===work[0])alt=region.works.find(w=>w[0]!==work[0]);
   const single=(level,skill,prompt,options,why)=>({level,type:'single',skill,prompt,options,answer:[0],why});
   const multi=(level,skill,prompt,options,why)=>({level,type:'multi',skill,prompt,options,answer:[0,1],why});
   const skills=['Mengenal wilayah','Membaca catatan budaya','Menghargai penutur dan sumber'];
@@ -61,6 +63,7 @@ function regionTopic(g,s,ch){
     questions[5]=single(2,skills[1],'Dua sumber menulis ejaan berbeda untuk tradisi yang disebut warga. Langkah penyuntingan mana paling tepat?',['Catat kedua bentuk dan tanyakan konteks penggunaannya.','Pilih yang lebih pendek dan hapus ejaan lain.','Anggap salah satunya nama provinsi.'],'Variasi ejaan dapat memiliki konteks bahasa, tempat, atau waktu yang perlu ditelusuri.');
   }
   if(g>=10)questions[8]=single(3,skills[0],'Tim ingin membandingkan praktik di '+first+' dan '+second+'. Rancangan mana paling mendukung perbandingan?',['Gunakan pertanyaan inti yang sama, catat konteks, dan dengarkan lebih dari satu narasumber di tiap lokasi.','Gunakan pertanyaan berbeda seluruhnya dan bandingkan jumlah kata jawaban.','Pilih hanya jawaban yang membenarkan dugaan awal.'],'Pertanyaan sebanding dan ragam narasumber membantu peneliti menilai persamaan serta perbedaan dengan adil.');
+  questions.push(...latihanProvinsi(g,s,region,work,alt,first,second));
   return {grade:g,semester:s,subject:regionSubject,chapter:ch,title:'Mengenal '+region.name,regional:true,provinceNumber:ch,skills,questions,
     summary:first+' dan '+second+' termasuk wilayah '+region.name+'. Kementerian Kebudayaan mencatat '+work[0]+' sebagai '+work[1]+' pada '+work[2]+'.'+(alt[3]!==work[3]?' Contoh karya lain dalam daftar provinsi ini adalah '+alt[0]+'.':''),
     sourceTitle:'Dapobud · '+work[0],sourceUrl:'https://dapobud.kemenbud.go.id/wbtb/'+work[3]};

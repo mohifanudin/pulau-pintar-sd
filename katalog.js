@@ -4,7 +4,16 @@ function materialList(){
   const extra=[globalThis.kurikulumSD,globalThis.kurikulumSMP,globalThis.kurikulumSMA,globalThis.pendalamanIslam,globalThis.kurikulumSMK].filter(Array.isArray).flat();
   const arab=(globalThis.materiBahasaArab||[]).map(t=>t.grade<11&&t.chapter===2?{...t,chapter:1}:t);
   return existing.concat(extra.map(extendIslamTopic),pendalamanMatematika(globalThis.kurikulumSMA||[]),
-    arab,globalThis.materiQuran||[],globalThis.paiMenengahBaru||[]);
+    arab,globalThis.materiQuran||[],globalThis.paiMenengahBaru||[]).map(lengkapiBab).concat(babMatematikaEnam);
+}
+function lengkapiBab(t){
+  if(islamSubjects.includes(t.subject))return t;
+  let additions;
+  if(t.subject.startsWith('SMK · '))additions=lengkapiBabSMK(t);
+  else if(t.grade<=6)additions=lengkapiBabSD(t);
+  else if(t.grade<=9)additions=lengkapiBabSMP(t);
+  else additions=lengkapiBabSMA(t);
+  return {...t,previousCount:t.questions.length,questions:t.questions.concat(additions),skills:[...new Set([...t.skills,...additions.map(q=>q.skill).filter(Boolean)])]};
 }
 function schoolStage(n){return n<=6?'SD':n<=9?'SMP':'SMA/SMK';}
 function subjectId(title){
@@ -19,6 +28,23 @@ function subjectGroup(t){
   return t.optional?'Pilihan':'Umum';
 }
 function availableTopics(){return topics.filter(t=>t.grade===grade&&t.semester===semester&&!t.mix);}
+let chapterSubject='';
+function chapterDirectory(){
+  const all=availableTopics();
+  const names=[...new Set(all.map(t=>t.subject))].sort((a,b)=>a.localeCompare(b,'id'));
+  if(!names.includes(chapterSubject))chapterSubject='';
+  const visible=all.filter(t=>!chapterSubject||t.subject===chapterSubject);
+  const rows=names.filter(name=>!chapterSubject||name===chapterSubject).map(name=>{
+    const group=visible.filter(t=>t.subject===name);
+    return '<section class="islam-course"><h2>'+esc(name)+'</h2>'+group.map(t=>{
+      const counts=levels.map((l,i)=>l.name+' '+roundSize(t,i+1)).join(' · ');
+      return '<a class="book-row" href="'+route('bab',t)+'"><span><b>'+quizText(t.title)+'</b><small>'+counts+'</small></span>'+icon('right')+'</a>';
+    }).join('')+'</section>';
+  }).join('');
+  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<section class="sheet"><h1>Daftar bab dan soal</h1><div class="library-controls">'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+'</div>'+
+    '<label class="pick-grade">Pelajaran<select id="directory-subject"><option value="">Semua pelajaran</option>'+names.map(name=>'<option '+(chapterSubject===name?'selected ':'')+'value="'+esc(name)+'">'+esc(name)+'</option>').join('')+'</select></label>'+
+    '<p class="meta found-count" role="status">'+visible.length+' materi · '+visible.reduce((sum,t)=>sum+t.questions.length,0).toLocaleString('id-ID')+' soal · Kelas '+grade+' · Semester '+semester+'</p>'+rows+'</section></div>';
+}
 function gradeSelect(){
   return '<label class="pick-grade">Kelas<select data-school-grade>'+[[1,6],[7,9],[10,12]].map(([start,end])=>
     '<optgroup label="'+schoolStage(start)+'">'+Array.from({length:end-start+1},(_,i)=>{const n=start+i;return '<option value="'+n+'" '+(grade===n?'selected':'')+'>'+schoolStage(n)+' · Kelas '+n+'</option>';}).join('')+'</optgroup>').join('')+'</select></label>';
@@ -53,7 +79,7 @@ function home(){
   main.innerHTML='<section class="hero"><div class="hero-copy"><span class="chip">'+icon('flag')+' SD · SMP · SMA/SMK</span><h1>Petualangan <br><em>Pulau Pintar</em></h1><p>Pilih kelasmu, pelajari materi, lalu coba tiga level tantangan.</p></div><span class="hero-sticker" aria-hidden="true">✦</span><img class="island" src="pulau.webp" alt="Bintang kecil membaca buku di pulau."></section>'+
     '<div class="catalog-layout"><aside class="study-controls"><h2>Pilihan belajar</h2>'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+
     '<div class="identity-summary"><strong>'+esc(player?player.name:'Bermain sebagai tamu')+'</strong><a href="#pemain">'+(player?'Kelola pemain':'Isi nama pemain')+'</a></div>'+
-    '<a class="study-link" href="#islam">'+icon('book')+' Ruang belajar Islam</a><a class="study-link" href="#daerah">'+icon('map')+' Jelajah daerah Indonesia</a><a class="study-link" href="#buku">'+icon('book')+' Buku resmi kelas '+grade+'</a>'+
+    '<a class="study-link" href="#daftar-bab">'+icon('book')+' Daftar bab dan soal</a><a class="study-link" href="#islam">'+icon('book')+' Ruang belajar Islam</a><a class="study-link" href="#daerah">'+icon('map')+' Jelajah daerah Indonesia</a><a class="study-link" href="#buku">'+icon('book')+' Buku resmi kelas '+grade+'</a>'+
     '<a class="study-link" href="#bab/'+grade+'/'+semester+'/kuis-campuran/1">'+icon('star')+' Kuis campuran</a></aside>'+
     '<section><div class="section-top"><h2>Mau belajar apa?</h2><small>'+stage+' · Kelas '+grade+' · Semester '+semester+'</small></div>'+
     '<label class="sr-only" for="filter-subject">Cari pelajaran</label><input type="search" id="filter-subject" class="search-box" placeholder="Cari pelajaran…" value="'+esc(subjectSearch)+'">'+
@@ -84,9 +110,15 @@ function makeMixed(all){
     const eligible=all.filter(t=>t.grade===g&&t.semester===sem&&subjectGroup(t)==='Umum');
     if(!eligible.length)continue;
     const skills=[...new Set(eligible.map(t=>t.subject))];
-    const questions=eligible.flatMap(t=>t.questions.map(q=>({...q,skill:t.subject,originTopic:t.title})));
+    // Saved mixed rounds reference question indices. Keep the previous bank in front.
+    const previous=[], added=[];
+    for(const t of eligible)t.questions.forEach((q,i)=>{
+      const bank=i<(t.previousCount??t.questions.length)?previous:added;
+      bank.push({...q,skill:t.subject,originTopic:t.title});
+    });
+    const questions=previous.concat(added);
     rounds.push({grade:g,semester:sem,chapter:1,subject:'Kuis Campuran',title:'Tantangan lintas pelajaran',mix:true,
-      summary:'Selesaikan sampai delapan soal dari beberapa pelajaran umum. Mata pelajaran dan urutan soal diundi tiap kali kamu bermain.',skills,questions});
+      summary:'Selesaikan sepuluh soal dari beberapa pelajaran umum. Mata pelajaran dan urutan soal diundi tiap kali kamu bermain.',skills,questions});
   }
   return rounds;
 }
@@ -95,13 +127,21 @@ function pickRound(t,level){
   if(!t.mix)return pool;
   const groups=new Map();
   for(const qi of pool){const name=t.questions[qi].skill;if(!groups.has(name))groups.set(name,[]);groups.get(name).push(qi);}
-  const order=[], subjects=shuffle([...groups.values()]);
-  while(order.length<Math.min(8,pool.length)){
-    for(const choices of subjects){if(choices.length)order.push(choices.pop());if(order.length===8)break;}
+  const order=[], seen=new Set(), subjects=shuffle([...groups.values()]);
+  const target=roundSize(t,level);
+  while(order.length<target&&subjects.some(choices=>choices.length)){
+    for(const choices of subjects){
+      while(choices.length){
+        const qi=choices.pop(), prompt=t.questions[qi].prompt;
+        if(seen.has(prompt))continue;
+        seen.add(prompt);order.push(qi);break;
+      }
+      if(order.length===target)break;
+    }
   }
   return shuffle(order);
 }
-function roundSize(t,lv){const size=indicesAtLevel(t,lv).length;return t.mix?Math.min(8,size):size;}
+function roundSize(t,lv){const size=indicesAtLevel(t,lv).length;return t.mix?Math.min(10,size):size;}
 function studySource(t){
   if(t.mix)return '<a class="study-link" href="#buku">Buka buku resmi kelas '+t.grade+'</a>';
   const html=[];
@@ -112,9 +152,10 @@ function studySource(t){
   return '<p class="source-links">'+html.join(' · ')+'</p>';
 }
 document.addEventListener('change',e=>{
+  if(e.target.id==='directory-subject'){chapterSubject=e.target.value;chapterDirectory();main.querySelector('#directory-subject').focus({preventScroll:true});return;}
   if(!e.target.matches('[data-school-grade]'))return;
   grade=Number(e.target.value);save('localStorage','grade',grade);subjectSearch='';subjectFilter='Semua';bookSearch='';bookKind='Semua';
-  if(location.hash==='#buku')library();else if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else home();
+  if(location.hash==='#buku')library();else if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else if(location.hash==='#daftar-bab')chapterDirectory();else home();
   main.querySelector('[data-school-grade]')?.focus();
 });
 document.addEventListener('input',e=>{

@@ -85,3 +85,6 @@ select{width:100%}.search-box{width:100%}select:focus-visible,input:focus-visibl
 [lang=ar]{font-family:"Noto Naskh Arabic","Traditional Arabic","Geeza Pro","Segoe UI",Tahoma,serif;font-size:1.13em;line-height:1.85;letter-spacing:normal;font-weight:500}
 .answer-text{min-width:0;overflow-wrap:anywhere;text-align:start}
 .islam-course{margin:1.35rem 0}.islam-course h2{font-size:1.2rem;margin-bottom:.5rem}.islam-course .book-row{display:flex;justify-content:space-between;align-items:center;margin:.4rem 0;gap:.6rem}
+.sheet h1.question{font-size:clamp(1.34rem,2.5vw,1.95rem);line-height:1.45;overflow-wrap:anywhere}
+.problem-context{display:block;white-space:pre-line;font-size:1rem;line-height:1.6;font-weight:650;letter-spacing:normal;margin-bottom:1rem}
+.visual-data{max-width:100%;overflow-x:auto}.visual-data th,.visual-data td{overflow-wrap:anywhere;vertical-align:top}

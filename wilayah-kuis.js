@@ -22,5 +22,5 @@ function districtTopic(grade,semester,chapter){
   for(const item of [two,three,four,seven,eight])item.diagram=table;
   return {grade,semester,chapter,subject:regionSubject,title:'Membaca data '+district,regional:true,provinceNumber,districtNumber,skills,
     summary:district+' berada di '+p.name+'. Pada 2 Desember 2026, rujukan Kemendikdasmen mencatat '+fmt(sd)+' satuan SD/sederajat dan '+fmt(smp)+' satuan SMP/sederajat di wilayah ini.',
-    sourceTitle:'Kemendikdasmen · Tabel kabupaten/kota '+p.name,sourceUrl:p.url,questions:[one,two,three,four,five,six,seven,eight,nine]};
+    sourceTitle:'Kemendikdasmen · Tabel kabupaten/kota '+p.name,sourceUrl:p.url,questions:[one,two,three,four,five,six,seven,eight,nine,...latihanKabupaten(grade,semester,p,d,table)]};
 }
