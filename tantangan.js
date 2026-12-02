@@ -1,0 +1,261 @@
+'use strict';
+
+const levels = [
+  { name: 'Pemula', description: 'Kenali konsep dan temukan informasi.', seconds: 60 },
+  { name: 'Penjelajah', description: 'Terapkan petunjuk dan hubungkan informasi.', seconds: 75 },
+  { name: 'Ahli', description: 'Timbang bukti, pecahkan kasus, dan periksa alasan.', seconds: 90 }
+];
+const diagramSoal = {
+  '2-2': {
+    caption: 'Pilihan olahraga kelas Lala', headers: ['Olahraga', 'Jumlah anak'], rows: [['Renang', 3], ['Lari', 5], ['Senam', 4]], bars: true,
+    prompt: 'Baca grafik. Dua anak berpindah dari lari ke renang. Olahraga mana yang sekarang paling banyak dipilih?',
+    options: ['Renang', 'Lari', 'Senam'], why: 'Renang menjadi 5, lari tinggal 3, dan senam tetap 4.'
+  },
+  '2-4': {
+    caption: 'Jadwal memasak dua keluarga', headers: ['Hari', 'Keluarga Nur', 'Keluarga Rio'], rows: [['Sabtu', 'Sup jagung', 'Nasi goreng'], ['Minggu', 'Nasi goreng', 'Sayur bening']],
+    prompt: 'Masakan apa yang dibuat kedua keluarga pada hari berbeda?',
+    options: ['Nasi goreng', 'Sup jagung', 'Sayur bening'], why: 'Keluarga Rio memasak nasi goreng pada Sabtu. Keluarga Nur memasaknya pada Minggu.'
+  },
+  '4-3': {
+    caption: 'Denah sekolah · Utara di atas', headers: ['Barat', 'Tengah', 'Timur'], rows: [['Kebun', 'Perpustakaan', 'Aula'], ['Kantin', 'Lapangan', 'Kelas'], ['Gerbang', 'Pos jaga', 'Taman']],
+    prompt: 'Dari gerbang kamu berjalan satu petak ke timur, lalu dua petak ke utara. Di mana kamu tiba?',
+    options: ['Perpustakaan', 'Aula', 'Kebun'], why: 'Dari gerbang kamu tiba di pos jaga, lalu lewat lapangan dan sampai di perpustakaan.'
+  },
+  '4-5': {
+    caption: 'Catatan belanja kelas', headers: ['Barang', 'Harga satu buah'], rows: [['Pensil', 'Rp2.000,00'], ['Penghapus', 'Rp1.500,00'], ['Buku', 'Rp4.000,00']],
+    prompt: 'Dina punya Rp6.000,00. Ia membeli satu buku. Barang apa yang bisa ditambahkan agar uangnya habis tepat?',
+    options: ['Satu pensil', 'Satu penghapus', 'Dua penghapus'], why: 'Sesudah membeli buku, sisa uang Dina Rp2.000,00. Jumlah itu pas untuk satu pensil.'
+  }
+};
+
+function prepareTopic(t) {
+  const bahasa = t.subject === 'Bahasa Indonesia';
+  const bank = bahasa ? (t.grade === 2 ? bahasa2Lanjut : bahasa4Lanjut) : pancasilaLanjut[t.grade];
+  const chapterBank = bank[t.chapter];
+  const original = t.questions.map(([prompt, good, other, last, why]) => ({
+    level: 1, type: 'single', skill: '', prompt, options: [good, other, last], answer: [0], why
+  }));
+  const questions = original.concat(chapterBank.questions);
+  const skills = [...chapterBank.skills];
+  let practice;
+  if (bahasa) {
+    practice = latihanBahasa[t.grade][t.chapter-1];
+    skills.push('Menyimak cerita');
+    questions.push({
+      level: 2, type: 'single', skill: 'Menyimak cerita', prompt: practice.prompt,
+      options: practice.options, answer: [0], why: practice.why,
+      audio: 'simak/'+t.grade+'-'+t.chapter+'.mp3', transcript: practice.text
+    });
+    const diagram = diagramSoal[t.grade+'-'+t.chapter];
+    if (diagram) {
+      skills.push('Membaca informasi visual');
+      questions.push({level: 3, type: 'single', skill: 'Membaca informasi visual', prompt: diagram.prompt,
+        options: diagram.options, answer: [0], why: diagram.why, diagram});
+    }
+  }
+  return {...t, questions, skills: [...new Set(skills)], practice};
+}
+
+function indicesAtLevel(topic, level) {
+  return topic.questions.flatMap((q,i)=>q.level===level?[i]:[]);
+}
+function roundMinutes(level, count) {
+  return Math.ceil(levels[level-1].seconds*count/60);
+}
+function clockText(seconds) {
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
+function answerMatches(q, selected) {
+  if (!selected || selected.length !== q.answer.length) return false;
+  return q.type==='multi' ? q.answer.every(i=>selected.includes(i)) : q.answer.every((i,j)=>i===selected[j]);
+}
+function diagramView(data) {
+  return '<div class="visual-data"><table><caption>'+esc(data.caption)+'</caption><thead><tr>'+
+    data.headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
+    data.rows.map(row=>'<tr>'+row.map((cell,i)=>'<td>'+ (data.bars&&i===1?'<span class="bars" aria-hidden="true">'+'●'.repeat(cell)+'</span> ':'')+esc(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function stimulus(q) {
+  if(q.diagram) return diagramView(q.diagram);
+  if(!q.audio) return '';
+  return '<div class="listening"><strong>Dengarkan ceritanya</strong><audio controls preload="none" aria-label="Cerita berbahasa Indonesia" src="'+q.audio+'"></audio><details><summary>Baca teks cerita</summary><p>'+esc(q.transcript)+'</p></details></div>';
+}
+
+function practiceView(t) {
+  const p=t.practice;
+  if(!p) return '';
+  return '<details class="practice"><summary>Latihan berbicara dan menulis</summary><p class="meta">Latihan bebas di luar waktu kuis. Bahas bersama guru atau pendamping.</p>'+
+    '<h3>Dengarkan dulu</h3>'+stimulus({audio:'simak/'+t.grade+'-'+t.chapter+'.mp3',transcript:p.text})+
+    '<h3>Ceritakan dengan suaramu</h3><p>'+esc(p.speak)+'</p><h3>Tulis dengan kata-katamu</h3><label for="writing">'+esc(p.write)+'</label>'+
+    '<textarea id="writing" rows="4" placeholder="Tulis di sini atau gunakan buku tulismu.">'+esc(read('sessionStorage','writing-'+key(t),''))+'</textarea>'+
+    '<small>Tulisan di sini disimpan selama tab ini terbuka.</small></details>';
+}
+function levelRecords(t) {
+  const all=bookmarks[key(t)]||{};
+  const old=records[key(t)];
+  if(!Number.isInteger(old) || old<0 || old>5) return all;
+  const oldResult={earned:old,total:5,points:old*20};
+  if(all[1] && all[1].points>=oldResult.points) return all;
+  return {...all,1:oldResult};
+}
+function chapter(t,s) {
+  const scores=levelRecords(t);
+  const levelButtons=levels.map((l,i)=>{
+    const lv=i+1, n=indicesAtLevel(t,lv).length;
+    const best=scores[lv];
+    return '<button type="button" class="level-option" data-level="'+lv+'" aria-pressed="'+(selectedLevel===lv)+'"><b>Level '+lv+' · '+l.name+'</b><span>'+esc(l.description)+'</span><small>'+n+' soal · '+roundMinutes(lv,n)+' menit</small>'+(best?'<small>Rekor '+best.points+'/100</small>':'')+'</button>';
+  }).join('');
+  const n=indicesAtLevel(t,selectedLevel).length;
+  const resume=validRun(t)&&!run.done&&run.level===selectedLevel;
+  const resumeLink=resume?btn(Date.now()>=run.deadline&&!run.lastAnsweredAt?'Lihat hasil kuis sebelumnya':'Lanjutkan kuis',route('kuis',t)):'';
+  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet"><p class="context">'+context(t)+'</p><h1>'+esc(t.title)+'</h1><p class="meta">Bab '+t.chapter+' · Buku halaman '+esc(t.pages)+' · '+t.questions.length+' soal</p>'+
+  '<div class="summary"><b>Yuk, ingat dulu!</b><p>'+esc(t.summary)+'</p></div>'+
+  '<details class="skill-list"><summary>Materi yang dilatih ('+t.skills.length+')</summary><ul>'+t.skills.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>'+
+  '<h2 class="choose-title">Pilih level tantangan</h2><div class="level-grid">'+levelButtons+'</div>'+
+  '<p class="round-info">Ada <b>'+n+' soal</b> dalam <b>'+roundMinutes(selectedLevel,n)+' menit</b>. Waktu mulai saat kamu menekan Mulai. Jika waktu habis, jawaban yang sudah dikirim tetap dihitung.</p>'+
+  '<div class="actions">'+resumeLink+'<button type="button" data-start="'+selectedLevel+'" class="bigbtn '+(resume?'light':'')+'">'+(resume?'Mulai ulang':'Mulai kuis')+' · '+levels[selectedLevel-1].name+'</button></div>'+
+  practiceView(t)+'</section></div>';
+}
+
+function persistRun(){save('sessionStorage','run',run);}
+function start(t, level) {
+  const order=shuffle(indicesAtLevel(t,level));
+  const now=Date.now();
+  run={version:2, key:key(t), level, order,
+    options:order.map(qi=>{
+      const q=t.questions[qi], variants=shuffle(q.options.map((_,i)=>i));
+      if(q.type==='order'&&answerMatches(q,variants)) variants.push(variants.shift());
+      return variants;
+    }),
+    answers:[],draft:[],index:0,started:now,deadline:now+60000*roundMinutes(level,order.length),done:false};
+  selectedLevel=level;persistRun();play('tap');location.hash=route('kuis',t);
+}
+function validRun(t) {
+  if(!run || run.key!==key(t)) return false;
+  // Old five-question sessions keep their answers and receive time on first opening after the update.
+  if(!run.version && Array.isArray(run.order)&&run.order.length===5&&Array.isArray(run.options)&&Array.isArray(run.answers)&&
+     run.order.every(i=>Number.isInteger(i)&&i>=0&&i<5&&Array.isArray(run.options[i]))){
+    const old=run, now=Date.now();
+    run={...old,version:2,level:1,options:old.order.map(i=>old.options[i].map(n=>n-1)),
+      answers:old.answers.map(n=>[n-1]),draft:[],started:now,deadline:now+300000,finished:old.done?now:null};
+    persistRun();
+  }
+  if(run.version!==2 || !levels[run.level-1] || !Number.isFinite(run.started)||!Number.isFinite(run.deadline)||
+    !Array.isArray(run.order)||!run.order.length||new Set(run.order).size!==run.order.length||
+    !Number.isInteger(run.index)||run.index<0||run.index>=run.order.length||
+    !Array.isArray(run.answers)||run.answers.length>run.order.length||!Array.isArray(run.draft)||
+    !Array.isArray(run.options)||run.options.length!==run.order.length) return false;
+  return run.order.every((qi,i)=>{
+    const q=t.questions[qi], row=run.options[i];
+    if(!q||q.level!==run.level||!Array.isArray(row)||row.length!==q.options.length||new Set(row).size!==row.length||
+       !row.every(n=>Number.isInteger(n)&&n>=0&&n<q.options.length)) return false;
+    const a=run.answers[i];
+    return a===undefined || (Array.isArray(a)&&a.length===q.answer.length&&new Set(a).size===a.length&&a.every(n=>row.includes(n)));
+  });
+}
+function performanceFor(t){
+  const earned=run.answers.reduce((sum,a,i)=>sum+Number(answerMatches(t.questions[run.order[i]],a)),0);
+  return {earned,total:run.order.length,points:Math.round(100*earned/run.order.length)};
+}
+function endRun(t,timedOut) {
+  if(run.done) return;
+  run.done=true;run.timedOut=timedOut;run.finished=run.lastAnsweredAt||Math.min(Date.now(),run.deadline);
+  run.draft=[];persistRun();clearInterval(tickHandle);
+  const value=performanceFor(t), scores=bookmarks[run.key]||{};
+  if(!scores[run.level] || value.points>scores[run.level].points || (value.points===scores[run.level].points&&value.earned>scores[run.level].earned)) {
+    bookmarks[run.key]={...scores,[run.level]:value};save('localStorage','level-records',bookmarks);
+  }
+  play('finish');location.replace(route('hasil',t));
+}
+function advanceClock(t) {
+  if(run.done) return false;
+  const remaining=Math.max(0,Math.ceil((run.deadline-(run.lastAnsweredAt||Date.now()))/1000));
+  if(!remaining&&!run.lastAnsweredAt){endRun(t,true);return false;}
+  const tag=main.querySelector('[data-clock]');
+  if(tag) {
+    tag.textContent=clockText(remaining);
+    tag.parentElement.classList.toggle('urgent',remaining<=60);
+    const message=main.querySelector('[data-time-note]');
+    if(remaining<=60 && !run.lastAnsweredAt && message && !message.textContent) message.textContent='Waktu tersisa satu menit atau kurang.';
+  }
+  return true;
+}
+function responseText(q, selected){
+  return selected?.length ? selected.map(i=>q.options[i]).join(q.type==='order'?' → ':' dan ') : 'Belum dijawab';
+}
+function answerPanel(t){
+  const q=t.questions[run.order[run.index]], response=run.answers[run.index];
+  const selection=response || run.draft, correct=answerMatches(q,response);
+  const limit=q.answer.length;
+  const instructions={single:'Pilih satu jawaban.',multi:'Pilih '+limit+' jawaban, lalu kirim.',order:'Ketuk potongan sesuai urutan. Ketuk lagi untuk melepasnya.'};
+  const buttons=run.options[run.index].map((n,i)=>{
+    const pos=selection.indexOf(n), selected=pos!==-1;
+    const good=response&&(q.type==='order'?selected&&q.answer[pos]===n:q.answer.includes(n));
+    const state=response?(good?'good':selected?'miss':''):(selected?'picked':'');
+    const marker=q.type==='order'?(selected?String(pos+1):'·'):q.type==='multi'?(selected?'✓':'□'):'ABCD'[i];
+    return '<button type="button" data-choice="'+n+'" class="answer '+state+'" aria-pressed="'+selected+'" '+(response?'disabled':'')+'><span class="letter" aria-hidden="true">'+marker+'</span>'+
+      (q.type==='order'&&selected?'<span class="sr-only">Urutan '+(pos+1)+'. </span>':'')+esc(q.options[n])+(good?icon('check'):state==='miss'?icon('cross'):'')+'</button>';
+  }).join('');
+  let controls='';
+  if(response){
+    controls='<div class="feedback '+(correct?'':'try')+'" role="status"><strong>'+(correct?'Betul! Kamu mendapat satu bintang.':'Yuk, lihat alasannya.')+'</strong><p>'+
+      (correct?'':'Jawaban yang tepat <b>'+esc(responseText(q,q.answer))+'</b>. ')+esc(q.why)+'</p></div><div class="actions"><button class="bigbtn" data-next>'+(run.index===run.order.length-1?'Lihat hasil akhir':'Soal berikutnya')+'</button></div>';
+  } else if(q.type!=='single'){
+    controls='<div class="submit-row"><button type="button" class="bigbtn" data-submit '+(selection.length!==limit?'disabled':'')+'>Kirim jawaban</button><span role="status">'+selection.length+' dari '+limit+' dipilih</span></div>';
+  }
+  return '<p class="answer-rule">'+instructions[q.type]+'</p><div class="answers">'+buttons+'</div>'+controls;
+}
+function quiz(t) {
+  const q=t.questions[run.order[run.index]], n=run.order.length;
+  main.innerHTML='<div class="inner">'+back(route('bab',t),'Kembali ke materi')+'<section class="sheet"><div class="quiz-head"><p class="context">'+context(t)+'</p><div class="quiz-badges"><span class="chip">'+icon('star')+' '+performanceFor(t).points+' poin</span><span class="timer">Sisa waktu <b role="timer" data-clock></b></span></div></div>'+
+    '<p class="time-note" aria-live="polite" data-time-note></p><div class="scoreline"><span>Soal '+(run.index+1)+' dari '+n+'</span><span class="meta">Level '+run.level+' · '+levels[run.level-1].name+'</span></div><div class="track"><span style="width:'+(100*(run.index+1)/n)+'%"></span></div>'+
+    (q.skill?'<p class="skill-name">'+esc(q.skill)+'</p>':'')+stimulus(q)+'<h1 class="question">'+esc(q.prompt)+'</h1><div id="response-panel">'+answerPanel(t)+'</div></section></div>';
+  clearInterval(tickHandle);
+  if(advanceClock(t)&&!run.lastAnsweredAt) tickHandle=setInterval(()=>advanceClock(t),250);
+}
+function submit(t,selected){
+  if(!advanceClock(t)||run.answers[run.index]) return;
+  const q=t.questions[run.order[run.index]];
+  if(selected.length!==q.answer.length) return;
+  run.answers.push([...selected]);run.draft=[];
+  if(run.answers.length===run.order.length){run.lastAnsweredAt=Date.now();clearInterval(tickHandle);}
+  persistRun();play(answerMatches(q,selected)?'good':'try');quiz(t);
+  main.querySelector('[data-next]')?.focus({preventScroll:true});
+}
+function choose(t,value){
+  if(!advanceClock(t)||run.answers[run.index]) return;
+  const q=t.questions[run.order[run.index]];
+  if(q.type==='single'){submit(t,[value]);return;}
+  const pos=run.draft.indexOf(value);
+  if(pos!==-1) run.draft.splice(pos,1);
+  else if(run.draft.length<q.answer.length) run.draft.push(value);
+  else return;
+  persistRun();
+  main.querySelector('#response-panel').innerHTML=answerPanel(t);
+  main.querySelector('[data-choice="'+value+'"]')?.focus({preventScroll:true});
+}
+function next(t) {
+  if(!advanceClock(t)||!run.answers[run.index]) return;
+  if(run.index===run.order.length-1){endRun(t,false);return;}
+  run.index++;run.draft=[];persistRun();play('tap');quiz(t);focusMain();
+}
+function result(t,s){
+  const {earned,total,points}=performanceFor(t),missing=total-run.answers.length;
+  const seconds=Math.max(0,Math.ceil(((run.finished||run.deadline)-run.started)/1000));
+  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet result">'+confetti()+'<img class="mascot" src="ikon.svg" alt=""><p class="context">'+context(t)+'</p><h1>'+(run.timedOut?'Waktu habis!':'Kuis selesai!')+'</h1><p>'+esc(t.title)+' · Level '+run.level+' '+levels[run.level-1].name+'</p><div class="points">'+points+' <small style="font-size:1.1rem">/ 100 poin</small></div><p class="result-star">★ '+earned+' bintang</p><p>'+earned+' dari '+total+' soal benar · Waktu '+clockText(seconds)+'</p>'+(missing?'<p>'+missing+' soal belum dijawab. Yuk, pelajari pembahasannya!</p>':'')+
+    '<div class="actions"><button class="bigbtn" data-start="'+run.level+'">Main lagi</button><a class="bigbtn light" href="'+route('bab',t)+'" data-go-level="'+Math.min(3,run.level+1)+'">'+(run.level<3?'Coba level '+(run.level+1):'Pilih level')+'</a>'+btn('Materi lain',subjectHref(s),true)+'</div></section>'+
+    '<details class="sheet review"><summary>Lihat pembahasan '+total+' soal</summary><ol>'+run.order.map((qi,i)=>{
+      const q=t.questions[qi], a=run.answers[i];
+      return '<li><b>'+esc(q.prompt)+'</b>'+stimulus(q)+'<p>Jawabanmu: '+esc(responseText(q,a))+'</p>'+(!answerMatches(q,a)?'<p>Jawaban benar: '+esc(responseText(q,q.answer))+'</p>':'')+'<small>'+esc(q.why)+'</small></li>';
+    }).join('')+'</ol></details></div>';
+}
+function collection(){
+  const cards=[];
+  let total=0;
+  for(const t of topics){
+    for(const [level,v] of Object.entries(levelRecords(t))){
+      total+=v.earned;
+      cards.push('<a href="'+route('bab',t)+'" data-go-level="'+level+'" class="record"><div><small>'+context(t)+' · Level '+level+'</small><h3>'+esc(t.title)+'</h3></div><span>★ '+v.earned+' / '+v.total+'</span></a>');
+    }
+  }
+  main.innerHTML='<div class="inner">'+back('#belajar','Ruang belajar')+'<section class="sheet"><span class="chip">'+icon('star')+' '+total+' bintang</span><h1>Koleksi bintang</h1><p class="intro">Hasil terbaik setiap level tersimpan di perangkat ini.</p>'+(cards.length?'<div class="collection">'+cards.join('')+'</div>':'<div class="empty"><p>Mainkan satu kuis untuk mengisi koleksimu.</p>'+btn('Pilih pelajaran','#belajar')+'</div>')+'</section></div>';
+}
