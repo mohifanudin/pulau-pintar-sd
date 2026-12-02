@@ -16,6 +16,41 @@ async function execSql(env, sql, values) {
   if(result.type!=='ok')throw Error('Storage unavailable');
   return result.response.result;
 }
+// Monotonic award updates and unique rescue receipts are applied by Turso triggers
+// in the same transaction as the ledger insertion (see dompet.sql).
+async function cloudWallet(env,id,data,restore) {
+  const {seed,awards=[],rescue}=data;
+  if(seed!==undefined&&(!Number.isSafeInteger(seed)||seed<0||seed>10000000)||
+      !Array.isArray(awards)||awards.length>16||
+      !awards.every(a=>Array.isArray(a)&&a.length===2&&typeof a[0]==='string'&&UUID.test(a[0])&&Number.isInteger(a[1])&&a[1]>=1&&a[1]<=200)||
+      rescue!==undefined&&(typeof rescue!=='string'||!UUID.test(rescue)))return [400,{ok:false}];
+  if(!restore){
+    if(seed!==undefined){
+      await execSql(env,`INSERT INTO quiz_wallets(player_key,stars,park_open)
+        SELECT player_key,?,? FROM players WHERE player_key=?
+        ON CONFLICT(player_key) DO NOTHING`,[seed,Number(seed>=100),id]);
+    }
+    if(awards.length){
+      await execSql(env,`INSERT INTO quiz_wallet_awards(player_key,attempt,points)
+        SELECT w.player_key,json_extract(j.value,'$[0]'),json_extract(j.value,'$[1]')
+        FROM quiz_wallets w,json_each(?) j WHERE w.player_key=?
+        ON CONFLICT(player_key,attempt) DO UPDATE SET points=excluded.points
+        WHERE excluded.points>quiz_wallet_awards.points`,[JSON.stringify(awards),id]);
+    }
+    if(rescue){
+      await execSql(env,`INSERT INTO quiz_wallet_rescues(player_key,rescue)
+        SELECT player_key,? FROM quiz_wallets WHERE player_key=? AND stars>=25 AND park_open=1
+        ON CONFLICT(player_key,rescue) DO NOTHING`,[rescue,id]);
+    }
+  }
+  const result=await execSql(env,`SELECT p.nickname,w.stars,w.lives,w.park_open,w.revision,
+    EXISTS(SELECT 1 FROM quiz_wallet_rescues r WHERE r.player_key=w.player_key AND r.rescue=?)
+    FROM quiz_wallets w JOIN players p USING(player_key) WHERE w.player_key=?`,[rescue||'',id]);
+  if(!result.rows.length)return [404,{ok:false}];
+  const [name,stars,lives,unlocked,revision,used]=result.rows[0].map(x=>x.value);
+  return [200,{ok:true,name,balance:Number(stars),lives:Number(lives),unlocked:Number(unlocked)===1,
+    revision:Number(revision),spent:Number(used)===1}];
+}
 export default {
   async fetch(req, env) {
     const origin=req.headers.get('Origin'), route=new URL(req.url).pathname;
@@ -24,7 +59,7 @@ export default {
       'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
     const reply=(status,data)=>Response.json(data,{status,headers:cors});
     if(origin!==SITE_ORIGIN)return reply(403,{ok:false});
-    if(!['/pemain','/hasil','/riwayat'].includes(route))return reply(404,{ok:false});
+    if(!['/pemain','/hasil','/riwayat','/dompet','/pulih'].includes(route))return reply(404,{ok:false});
     if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
     if(req.method!=='POST'||!req.headers.get('Content-Type')?.startsWith('application/json'))return reply(400,{ok:false});
     const secret=(req.headers.get('Authorization')||'').replace(/^Bearer /,'');
@@ -42,6 +77,9 @@ export default {
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret));
     const id=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
     try {
+      if(route==='/dompet'||route==='/pulih'){
+        const [status,body]=await cloudWallet(env,id,data,route==='/pulih');return reply(status,body);
+      }
       if(route==='/pemain'){
         const name=typeof data.name==='string'?data.name.normalize('NFC').trim():'';
         if(!NICKNAME.test(name))return reply(400,{ok:false});

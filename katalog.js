@@ -155,7 +155,7 @@ function pickRound(t,level){
     const first=mixed[0],alt=pool.find(i=>t.questions[i].misi&&t.questions[i].skill===t.questions[first].skill&&!seen.has(t.questions[i].prompt));
     if(alt!==undefined)mixed[0]=alt;
   }
-  return mixed;
+  return globalThis.soalDinamis?.ensureMathSlots(t,mixed,pool)||mixed;
 }
 function roundSize(t,lv){const size=indicesAtLevel(t,lv).length;return t.mix?Math.min(15,size):size;}
 function studySource(t){

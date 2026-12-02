@@ -5,7 +5,7 @@
   const names = {p:'pion', n:'kuda', b:'gajah', r:'benteng', q:'menteri', k:'raja'};
   const icons = {w:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}, b:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}};
   const worth = {p:100, n:320, b:335, r:505, q:900, k:0};
-  const labels = ['Pemula','Penjelajah','Ahli strategi'];
+  const labels = ['Pemula','Pencoba','Penjelajah','Pengamat','Pemikir','Perencana','Ahli','Pakar','Juara','Bintang utama'];
   const startPosition = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const cache = new WeakMap();
   const painted = new WeakMap();
@@ -13,8 +13,8 @@
   const now = () => globalThis.performance?.now() ?? Date.now();
 
   function start(level=1) {
-    const named = {mudah:1,pemula:1,easy:1,sedang:2,menengah:2,medium:2,sulit:3,mahir:3,hard:3};
-    const difficulty = Math.min(3,Math.max(1,Math.round(Number(level) || named[String(level).toLowerCase()] || 1)));
+    const named = {mudah:1,pemula:1,easy:1,sedang:5,menengah:5,medium:5,sulit:10,mahir:10,hard:10};
+    const difficulty = Math.min(10,Math.max(1,Math.round(Number(level) || named[String(level).toLowerCase()] || 1)));
     return {level:difficulty,initialFen:startPosition,fen:startPosition,plies:[],selected:null,hint:null,promotion:null,focus:'e2',outcome:null,reason:'',notice:''};
   }
 
@@ -79,17 +79,19 @@
     const mate=moves.find(m=>m.san.endsWith('#'));
     if (mate) return mate;
     const sign=game.turn()==='w'?1:-1;
-    const ranked=moves.map(m=>({m,score:sign*evaluate(m.after)+(m.san.endsWith('+')?5:0)+Math.random()*(level===1?24:2)})).sort((a,b)=>b.score-a.score);
-    if (level===1) {
-      if (Math.random()<0.55) return moves[Math.floor(Math.random()*moves.length)];
-      return ranked[Math.floor(Math.random()*Math.min(5,ranked.length))].m;
+    const noise=[28,23,17,12,9,6,5,4,3,2][level-1];
+    const ranked=moves.map(m=>({m,score:sign*evaluate(m.after)+(m.san.endsWith('+')?5:0)+Math.random()*noise})).sort((a,b)=>b.score-a.score);
+    if(level<=4){
+      if(Math.random()<[.58,.38,.20,.06][level-1])return moves[Math.floor(Math.random()*moves.length)];
+      const count=Math.min([5,4,3,2][level-1],ranked.length);
+      return ranked[Math.floor(Math.random()*count)].m;
     }
-    if (level===2) return ranked[0].m;
-    const deadline=now()+125;
+    const width=[3,5,7,9,12,16][level-5];
+    const deadline=now()+[45,58,73,88,105,125][level-5];
     let best=ranked[0].m, bestScore=-Infinity;
     // Examine at most 16 candidate moves and use a short budget for touch devices.
     // Finish the current reply list so partially evaluated candidates cannot win unfairly.
-    for (let i=0;i<Math.min(ranked.length,16);i++) {
+    for (let i=0;i<Math.min(ranked.length,width);i++) {
       if (i>0 && now()>=deadline) break;
       const {m}=ranked[i];
       const child=new globalThis.PulauChess(m.after);
@@ -112,7 +114,16 @@
     s.selected=null;s.promotion=null;s.hint=null;s.focus=m.to;
     const human=commit(s,game,m);
     if (s.outcome) return say(s,s.reason);
-    const response=choose(game,s.level);
+    let response=null;
+    if(s.initialFen===startPosition&&s.plies.length===1){
+      const books={e4:['e5','c5','e6','c6'],d4:['d5','Nf6','e6','c5'],c4:['e5','Nf6','c5','e6'],Nf3:['d5','Nf6','c5','g6']};
+      const legal=game.moves({verbose:true}),choices=(books[human.san]||['d5','Nf6','e5','c5']).filter(san=>legal.some(m=>m.san===san));
+      if(choices.length){
+        const selected=typeof ambilMisi==='function'?ambilMisi('pembukaan-'+human.san+'-'+s.level,choices)[0]:choices[Math.floor(Math.random()*choices.length)];
+        response=legal.find(m=>m.san===selected);
+      }
+    }
+    response??=choose(game,s.level);
     if (!response) return say(s,s.reason);
     const bot=commit(s,game,response);
     if (s.outcome) return say(s,s.reason);
@@ -126,7 +137,7 @@
     if (s.outcome) return {message:s.reason};
     if (game.turn()!=='w') return {message:'Tunggu giliran putih.'};
     if (action==='hint' && !s.promotion) {
-      const m=choose(game,3);
+      const m=choose(game,10);
       if (!m) return {};
       s.hint={from:m.from,to:m.to};s.selected=m.from;s.focus=m.to;
       return say(s,'Petunjuk: '+names[m.piece]+' dari '+m.from+' dapat menuju '+m.to+'.');

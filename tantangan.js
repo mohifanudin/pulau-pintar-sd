@@ -116,12 +116,17 @@ function chapter(t,s) {
 }
 
 function persistRun(){save('sessionStorage','run',run);}
+function questionForRound(t,position){
+  return run.version===3?run.questions[position]:t.questions[run.order[position]];
+}
 function start(t, level) {
   const order=pickRound(t,level);
-  const now=Date.now();
-  run={version:2, key:key(t), level, order,owner:player?.key||null,attemptId:crypto.randomUUID(),
-    options:order.map(qi=>{
-      const q=t.questions[qi], variants=shuffle(q.options.map((_,i)=>i));
+  const now=Date.now(),attemptId=crypto.randomUUID();
+  const previous=run?.key===key(t)&&Array.isArray(run.questions)?run.questions:[];
+  const questions=globalThis.soalDinamis?.prepare(t,order,level,attemptId,previous)||order.map(i=>t.questions[i]);
+  run={version:3,key:key(t),level,order,questions,owner:player?.key||null,attemptId,
+    options:questions.map(q=>{
+      const variants=shuffle(q.options.map((_,i)=>i));
       if(q.type==='order'&&answerMatches(q,variants)) variants.push(variants.shift());
       return variants;
     }),
@@ -138,21 +143,27 @@ function validRun(t) {
       answers:old.answers.map(n=>[n-1]),draft:[],started:now,deadline:now+300000,finished:old.done?now:null};
     persistRun();
   }
-  if(run.version!==2 || !levels[run.level-1] || !Number.isFinite(run.started)||!Number.isFinite(run.deadline)||
+  if(![2,3].includes(run.version) || !levels[run.level-1] || !Number.isFinite(run.started)||!Number.isFinite(run.deadline)||
     !Array.isArray(run.order)||!run.order.length||new Set(run.order).size!==run.order.length||
     !Number.isInteger(run.index)||run.index<0||run.index>=run.order.length||
     !Array.isArray(run.answers)||run.answers.length>run.order.length||!Array.isArray(run.draft)||
     !Array.isArray(run.options)||run.options.length!==run.order.length) return false;
+  if(run.version===3&&(!Array.isArray(run.questions)||run.questions.length!==run.order.length))return false;
   return run.order.every((qi,i)=>{
-    const q=t.questions[qi], row=run.options[i];
-    if(!q||q.level!==run.level||!Array.isArray(row)||row.length!==q.options.length||new Set(row).size!==row.length||
+    const q=questionForRound(t,i),row=run.options[i];
+    if(!Number.isInteger(qi)||qi<0||!q||q.level!==run.level||!Array.isArray(q.options)||!Array.isArray(q.answer)||
+       !Array.isArray(row)||row.length!==q.options.length||new Set(row).size!==row.length||
        !row.every(n=>Number.isInteger(n)&&n>=0&&n<q.options.length)) return false;
+    if(run.version===3&&(!['single','multi','order'].includes(q.type)||typeof q.prompt!=='string'||typeof q.why!=='string'||
+       !q.options.every(o=>typeof o==='string')||!q.answer.length||!q.answer.every(n=>row.includes(n))||
+       new Set(q.answer).size!==q.answer.length||(q.type==='single'&&q.answer.length!==1)||
+       (q.type==='multi'&&(q.answer.length<2||q.answer.length>=q.options.length))||(q.type==='order'&&q.answer.length!==q.options.length)))return false;
     const a=run.answers[i];
     return a===undefined || (Array.isArray(a)&&a.length===q.answer.length&&new Set(a).size===a.length&&a.every(n=>row.includes(n)));
   });
 }
 function performanceFor(t){
-  const earned=run.answers.reduce((sum,a,i)=>sum+Number(answerMatches(t.questions[run.order[i]],a)),0);
+  const earned=run.answers.reduce((sum,a,i)=>sum+Number(answerMatches(questionForRound(t,i),a)),0);
   return {earned,total:run.order.length,points:Math.round(100*earned/run.order.length)};
 }
 function endRun(t,timedOut) {
@@ -183,11 +194,11 @@ function responseText(q, selected){
 }
 function currentStreak(t){
   let count=0;
-  for(let i=run.answers.length-1;i>=0&&answerMatches(t.questions[run.order[i]],run.answers[i]);i--)count++;
+  for(let i=run.answers.length-1;i>=0&&answerMatches(questionForRound(t,i),run.answers[i]);i--)count++;
   return count;
 }
 function answerPanel(t){
-  const q=t.questions[run.order[run.index]], response=run.answers[run.index];
+  const q=questionForRound(t,run.index), response=run.answers[run.index];
   const selection=response || run.draft, correct=answerMatches(q,response);
   const limit=q.answer.length;
   const instructions={single:'Pilih satu jawaban.',multi:'Pilih '+limit+' jawaban, lalu kirim.',order:'Ketuk potongan sesuai urutan. Ketuk lagi untuk melepasnya.'};
@@ -214,7 +225,7 @@ function questionHeading(prompt){
   return '<span class="problem-context">'+quizText(prompt.slice(0,cut))+'</span>\n'+quizText(prompt.slice(cut+1));
 }
 function quiz(t) {
-  const q=t.questions[run.order[run.index]], n=run.order.length;
+  const q=questionForRound(t,run.index), n=run.order.length;
   main.innerHTML='<div class="inner">'+back(route('bab',t),'Kembali ke materi')+'<section class="sheet quiz-sheet"><div class="quiz-head"><p class="context">'+context(t)+'</p><div class="quiz-badges"><span class="chip">'+icon('star')+' '+performanceFor(t).points+' poin</span><span class="timer">'+clay('waktu')+' Sisa waktu <b role="timer" data-clock></b></span></div></div>'+
     '<p class="time-note" aria-live="polite" data-time-note></p><div class="scoreline"><span>Soal '+(run.index+1)+' dari '+n+'</span><span class="meta">Level '+run.level+' · '+levels[run.level-1].name+'</span></div><div class="track"><span style="width:'+(100*(run.index+1)/n)+'%"></span></div>'+
     (run.answers[run.index]&&q.skill&&!islamSubjects.includes(t.subject)?'<p class="skill-name">'+esc(q.skill)+'</p>':'')+stimulus(q)+'<h1 class="question">'+questionHeading(q.prompt)+'</h1><div id="response-panel">'+answerPanel(t)+'</div></section></div>';
@@ -223,7 +234,7 @@ function quiz(t) {
 }
 function submit(t,selected){
   if(!advanceClock(t)||run.answers[run.index]) return;
-  const q=t.questions[run.order[run.index]];
+  const q=questionForRound(t,run.index);
   if(selected.length!==q.answer.length) return;
   if(!run.walletAttempt){run.walletAttempt=run.attemptId||crypto.randomUUID();run.earnFrom=run.answers.length;}
   run.answers.push([...selected]);run.draft=[];
@@ -235,7 +246,7 @@ function submit(t,selected){
 }
 function choose(t,value){
   if(!advanceClock(t)||run.answers[run.index]) return;
-  const q=t.questions[run.order[run.index]];
+  const q=questionForRound(t,run.index);
   if(q.type==='single'){submit(t,[value]);return;}
   const pos=run.draft.indexOf(value);
   if(pos!==-1) run.draft.splice(pos,1);
@@ -258,7 +269,7 @@ function result(t,s){
   main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet result">'+confetti()+'<div class="prize-orbit" aria-hidden="true">'+clay('bintang','satellite a')+sprite('cup')+clay('pesta','satellite b')+'</div><p class="context">'+context(t)+'</p><h1>'+(run.timedOut?'Waktu habis!':'Kuis selesai!')+'</h1><p>'+quizText(t.title)+' · Level '+run.level+' '+levels[run.level-1].name+'</p><div class="points">'+points+' <small style="font-size:1.1rem">/ 100 poin</small></div><p class="result-star">★ '+earned+' bintang</p><p>'+earned+' dari '+total+' soal benar · Waktu '+clockText(seconds)+'</p>'+(missing?'<p>'+missing+' soal belum dijawab. Yuk, pelajari pembahasannya!</p>':'')+
     lifeSummary()+'<p class="player-note">'+(player?esc(player.name)+' · '+statusHtml():'Mode tamu · hasil di perangkat ini.')+'</p><div class="actions"><button class="bigbtn" data-start="'+run.level+'">Main lagi</button><a class="bigbtn light" href="'+route('bab',t)+'" data-go-level="'+Math.min(3,run.level+1)+'">'+(run.level<3?'Coba level '+(run.level+1):'Pilih level')+'</a>'+btn('Taman Game','#game',true)+btn('Materi lain',subjectHref(s),true)+'</div></section>'+
     '<details class="sheet review"><summary>Lihat pembahasan '+total+' soal</summary><ol>'+run.order.map((qi,i)=>{
-      const q=t.questions[qi], a=run.answers[i];
+      const q=questionForRound(t,i), a=run.answers[i];
       return '<li><b>'+quizText(q.prompt)+'</b>'+stimulus(q)+'<p>Jawabanmu: '+quizText(responseText(q,a))+'</p>'+(!answerMatches(q,a)?'<p>Jawaban benar: '+quizText(responseText(q,q.answer))+'</p>':'')+'<small>'+quizText(q.why)+'</small></li>';
     }).join('')+'</ol></details></div>';
 }

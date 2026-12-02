@@ -60,8 +60,8 @@ test('ular tangga mematuhi panah, pendaratan pas, dan dua pilihan dadu',()=>{
 });
 test('tebak kata, kesempatan, dan balap tiga tingkat bisa dituntaskan',()=>{
   for(let l=1;l<=3;l++){
-    const w=wordGame.start(l);for(const idx of w.deck){const word=read('wordCards')[l-1][idx][0];wordGame.act(w,'word:'+word);}assert(wordGame.won(w));
-    const lose=wordGame.start(l);for(const a of ['aa','bb','cc','dd'])wordGame.act(lose,'word:'+a);assert(wordGame.lost(lose));
+    const w=wordGame.start(l);for(const idx of w.deck){const word=read('wordCards')[w.bank][idx][0];wordGame.act(w,'word:'+word);}assert(wordGame.won(w));
+    const lose=wordGame.start(l);for(let i=0;i<lose.limit;i++)wordGame.act(lose,'word:salah'+i);assert(wordGame.lost(lose));
     const r=raceGame.start(l);raceGame.act(r,'drive');let lane=1;
     for(let i=0;i<r.len;i++){const next=r.road[i].coin;assert(Math.abs(lane-next)<=1);if(next!==lane)raceGame.act(r,next<lane?'left':'right');raceGame.act(r,'tick');lane=next;}
     assert(raceGame.won(r));assert.equal(raceGame.score(r),100);

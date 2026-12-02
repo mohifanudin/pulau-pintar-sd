@@ -105,17 +105,20 @@ function render(){
   clearInterval(tickHandle);
   const [view,g,sem,sub,ch]=location.hash.slice(1).split('/');
   if(!['kuis','hasil','game'].includes(view))quietEffect();
-  document.body.classList.toggle('playing',view==='kuis');
-  const s=subjects.find(x=>x.id===sub), t=resolveTopic([g,sem,sub,ch].join('/'));
-  if(t?.regional){regionIndex=t.provinceNumber-1;districtIndex=t.districtNumber?t.districtNumber-1:-1;}
-  if(s&&/^(?:[1-9]|1[0-2])$/.test(g)&&['1','2'].includes(sem)){grade=Number(g);semester=Number(sem);save('localStorage','grade',grade);save('localStorage','semester',semester);}
-  activeTopic=t;
-
   document.querySelector('#starsNav').classList.toggle('active',view==='koleksi');
   document.querySelector('#learnNav').classList.toggle('active',!['koleksi','buku','pemain','game'].includes(view));
   document.querySelector('#bookNav').classList.toggle('active',view==='buku');
   document.querySelector('#playerNav').classList.toggle('active',view==='pemain');
   document.querySelector('#gameNav').classList.toggle('active',view==='game');
+  activeTopic=null;
+  if(typeof kelasSesuaiRute==='function'&&!kelasSesuaiRute(view,g)){
+    document.body.classList.remove('playing');quietEffect();refreshWallet();return;
+  }
+  document.body.classList.toggle('playing',view==='kuis');
+  const s=subjects.find(x=>x.id===sub), t=resolveTopic([g,sem,sub,ch].join('/'));
+  if(t?.regional){regionIndex=t.provinceNumber-1;districtIndex=t.districtNumber?t.districtNumber-1:-1;}
+  if(s&&/^(?:[1-9]|1[0-2])$/.test(g)&&['1','2'].includes(sem)){grade=Number(g);semester=Number(sem);save('localStorage','grade',grade);save('localStorage','semester',semester);}
+  activeTopic=t;
   if(view==='game')gameRoute(g,sem);
   else if(view==='daerah')regionPage();
   else if(view==='daftar-bab')chapterDirectory();
@@ -140,7 +143,7 @@ main.addEventListener('click',event=>{
   if(levelLink) selectedLevel=Number(levelLink.dataset.goLevel);
   const el=event.target.closest('button');if(!el)return;
   if(el.hasAttribute('data-grade')||el.hasAttribute('data-semester')){
-    if(el.dataset.grade)grade=Number(el.dataset.grade);else semester=Number(el.dataset.semester);
+    if(el.dataset.grade){if(typeof catatPilihanKelas==='function')catatPilihanKelas(el.dataset.grade);else grade=Number(el.dataset.grade);}else semester=Number(el.dataset.semester);
     save('localStorage','grade',grade);save('localStorage','semester',semester);play('tap');
     if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else if(location.hash==='#daftar-bab')chapterDirectory();else home();
     main.querySelector(el.dataset.grade?'[data-grade="'+grade+'"]':'[data-semester="'+semester+'"]').focus({preventScroll:true});

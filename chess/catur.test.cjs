@@ -16,9 +16,9 @@ function move(state,from,to) {
   return app.act(state,'sq:'+to);
 }
 
-test('posisi awal standar, papan berkoordinat, dan tiga tingkat bot legal',()=>{
+test('posisi awal standar, papan berkoordinat, dan sepuluh tingkat bot legal',()=>{
   assert.equal(new Chess().perft(3),8902);
-  for(const level of [1,2,3]){
+  for(const level of [1,2,3,4,5,6,7,8,9,10]){
     const s=app.start(level), before=app.view(s);
     assert.equal((before.match(/data-board-act="sq:/g)||[]).length,64);
     assert.equal((before.match(/tabindex="0"/g)||[]).length,1);

@@ -9,7 +9,34 @@ const tamanInfo={
   sos:['SOS','sos','Susun huruf S–O–S dalam garis untuk mengambil poin.','peach'],
   tangga:['Ular Tangga','tangga','Berlomba menuju petak terakhir bersama komputer.','aqua']
 };
-const gameLevels=['Pemula','Penjelajah','Ahli'];
+const gameLevels=['Pemula','Pencoba','Penjelajah','Pengamat','Pemikir','Perencana','Ahli','Pakar','Juara','Bintang utama'];
+// Each column describes one visible rule. Limits keep boards readable on phones
+// and bound the number of states considered by the single-player solvers.
+const gameTiers={
+  puzzle:{n:[3,3,3,3,3,4,4,4,4,4],walk:[14,18,24,32,42,52,68,84,108,138],distance:[6,8,10,12,14,16,18,21,24,28]},
+  labirin:{n:[6,7,8,8,9,10,10,11,12,13],keys:[0,0,1,2,2,2,3,3,3,4]},
+  sandi:{n:[4,4,5,5,6,5,6,6,6,6],size:[3,3,3,3,3,4,4,4,5,5],given:[1,0,1,0,0,0,1,0,1,0],extra:[3,3,2,2,1,2,1,1,1,0]},
+  sos:{n:[4,4,4,5,5,5,6,6,6,7],opening:[0,1,2,1,2,3,2,3,4,4]},
+  tangga:{n:[6,6,6,7,7,7,8,8,8,9],up:[2,3,3,3,3,4,4,4,5,5],down:[1,1,2,2,3,3,3,4,4,5]},
+  kata:{bank:[0,0,0,1,1,1,2,2,2,2],length:[3,4,5,4,5,6,4,5,6,7],lives:[5,5,4,5,4,3,4,3,3,2],hints:[2,1,1,2,1,1,2,1,1,1]},
+  balap:{length:[24,28,32,36,40,44,48,54,60,66],delay:[1200,1140,1080,1000,940,880,820,760,700,640]}
+};
+function gameRule(id,level){
+  return Object.fromEntries(Object.entries(gameTiers[id]).map(([key,values])=>[key,values[level-1]]));
+}
+function gameDetail(id,l){
+  if(id==='catur')return ['Belajar menggerakkan bidak','Mulai menjaga pusat','Kenali ancaman','Lebih cermat menangkap','Periksa balasan lawan','Timbang beberapa balasan','Pertahankan bidakmu','Rencanakan pertukaran','Hindari jebakan taktis','Pencarian taktik terdalam'][l-1];
+  const t=gameRule(id,l);
+  switch(id){
+    case 'puzzle':return t.n+' × '+t.n+' · acakan '+t.walk+'+ geser';
+    case 'labirin':return t.n+' × '+t.n+' · '+t.keys+' kunci';
+    case 'sandi':return t.size+' posisi · '+t.n+' bentuk'+(t.given?' · 1 posisi dibantu':'');
+    case 'sos':return t.n+' × '+t.n+' · '+t.opening+' huruf awal';
+    case 'tangga':return t.n*t.n+' petak · '+t.up+' tangga, '+t.down+' ular';
+    case 'kata':return t.length+' kata dari pelajaranmu · '+t.lives+' kesempatan';
+    case 'balap':return t.length+' ruas · '+(t.delay/1000).toLocaleString('id')+' detik/ruas';
+  }
+}
 function adjacent(p,n){
   const x=p%n,y=Math.floor(p/n),a=[];
   if(x>0)a.push(p-1);if(x<n-1)a.push(p+1);if(y>0)a.push(p-n);if(y<n-1)a.push(p+n);
@@ -30,9 +57,10 @@ function tileWalk(n,turns,minDistance){
   return best;
 }
 const puzzleGame={
-  start(l){const n=l===3?4:3;return {n,tiles:tileWalk(n,[12,38,84][l-1],[6,10,18][l-1]),moves:0,peek:false,level:l};},
+  start(l){const t=gameRule('puzzle',l);return {n:t.n,tiles:tileWalk(t.n,t.walk+2*randInt(4),t.distance),moves:0,goal:t.walk+6,peek:false,level:l};},
   act(s,action){
     if(action==='peek'){s.peek=!s.peek;return;}
+    if(action==='labels'){s.hideNumbers=!s.hideNumbers;return;}
     const blank=s.tiles.indexOf(0);
     const dirs={left:blank+1,right:blank-1,up:blank+s.n,down:blank-s.n};
     const p=action in dirs?dirs[action]:Number(action);
@@ -40,15 +68,15 @@ const puzzleGame={
     [s.tiles[blank],s.tiles[p]]=[s.tiles[p],0];s.moves++;
   },
   won:s=>s.tiles.every((v,i)=>v===(i+1)%s.tiles.length),
-  score:s=>Math.max(10,100-Math.max(0,s.moves-[14,40,86][s.level-1])),
+  score:s=>Math.max(10,100-Math.max(0,s.moves-(s.goal??[14,40,86][s.level-1]))),
   view(s){
     const blank=s.tiles.indexOf(0);
-    return '<p class="game-rule">Ketuk keping di sebelah ruang kosong. Susun angka dari kiri ke kanan dengan ruang kosong di kanan bawah. Tombol panah menggeser keping ke arah panah.</p><div class="game-status"><b>'+s.moves+' langkah</b><button data-board-act="peek">'+(s.peek?'Tutup contoh':'Lihat gambar utuh')+'</button></div>'+
+    return '<p class="game-rule">Ketuk keping di sebelah ruang kosong. Susun angka dari kiri ke kanan dengan ruang kosong di kanan bawah. Tombol panah menggeser keping ke arah panah.</p><div class="game-status"><b>'+s.moves+' langkah</b><button data-board-act="labels" aria-pressed="'+!!s.hideNumbers+'">'+(s.hideNumbers?'Tampilkan angka':'Sembunyikan angka')+'</button><button data-board-act="peek">'+(s.peek?'Tutup contoh':'Lihat gambar utuh')+'</button></div>'+
       (s.peek?'<img class="puzzle-peek" src="puzzle-karang.webp" alt="Pola akhir terumbu karang dengan gurita mint.">':'')+
       '<div class="tile-board" style="--n:'+s.n+'">'+s.tiles.map((tile,i)=>{
         if(!tile)return '<span class="tile-hole" aria-label="Ruang kosong"></span>';
         const x=(tile-1)%s.n,y=Math.floor((tile-1)/s.n),near=adjacent(blank,s.n).includes(i);
-        return '<button data-piece="keping-'+tile+'" data-board-act="'+i+'" aria-label="Keping '+tile+(near?', bisa digeser':'')+'" '+(near?'':'disabled')+' style="background-position:'+x*100/(s.n-1)+'% '+y*100/(s.n-1)+'%"><span>'+tile+'</span></button>';
+        return '<button data-piece="keping-'+tile+'" data-board-act="'+i+'" aria-label="Keping '+tile+(near?', bisa digeser':'')+'" '+(near?'':'disabled')+' style="background-position:'+x*100/(s.n-1)+'% '+y*100/(s.n-1)+'%">'+(s.hideNumbers?'':'<span>'+tile+'</span>')+'</button>';
       }).join('')+'</div>';
   }
 };
@@ -66,7 +94,7 @@ function mazeDistance(s,start,mask=0){
 }
 const mazeGame={
   start(l){
-    const n=[6,9,12][l-1],cells=Array(n*n).fill(0),seen=new Set([0]),stack=[0];
+    const t=gameRule('labirin',l),n=t.n,cells=Array(n*n).fill(0),seen=new Set([0]),stack=[0];
     while(stack.length){
       const at=stack.at(-1),x=at%n,y=Math.floor(at/n);
       const options=mazeDirs.filter(d=>x+d[1]>=0&&x+d[1]<n&&y+d[2]>=0&&y+d[2]<n&&!seen.has(at+d[1]+n*d[2]));
@@ -76,8 +104,9 @@ const mazeGame={
     }
     const s={n,cells,pos:0,exit:n*n-1,keys:[],mask:0,moves:0,trail:[0]};
     let choices=Array.from({length:n*n-2},(_,i)=>i+1).filter(i=>mazeWays(s,i).length===1);
-    if(choices.length<l-1)choices=Array.from({length:n*n-2},(_,i)=>i+1);
-    s.keys=shuffle(choices).slice(0,l-1);s.optimum=mazeDistance(s,0);
+    if(choices.length<t.keys)choices=Array.from({length:n*n-2},(_,i)=>i+1);
+    if(typeof tujuanLabirin==='function')tujuanLabirin(s,l);
+    else{s.keys=shuffle(choices).slice(0,t.keys);s.optimum=mazeDistance(s,0);}
     return s;
   },
   act(s,a){
@@ -96,11 +125,21 @@ const mazeGame={
       const k=s.keys.indexOf(i);
       const token=i===s.pos?'⭐':k>=0&&!(s.mask&(1<<k))?'🔑':i===s.exit?'🚀':'';
       return '<span class="'+(s.trail.includes(i)?'visited':'')+'" style="border-width:'+[1,2,4,8].map(b=>(bits&b)?'0':'1.5px').join(' ')+'">'+(i===s.pos?'<i class="board-token" data-piece="maze-star">'+token+'</i>':token)+'</span>';
-    }).join('')+'</div><p class="maze-reader">Baris '+(Math.floor(s.pos/s.n)+1)+', kolom '+(s.pos%s.n+1)+'. Jalan terbuka: '+dirs.map(d=>({up:'atas',down:'bawah',left:'kiri',right:'kanan'})[d]).join(', ')+'.</p><div class="dpad">'+[['up','↑','Atas'],['left','←','Kiri'],['down','↓','Bawah'],['right','→','Kanan']].map(([a,i,n])=>'<button data-board-act="'+a+'" aria-label="'+n+'">'+i+'</button>').join('')+'</div>';
+    }).join('')+'</div><p class="maze-reader">Baris '+(Math.floor(s.pos/s.n)+1)+', kolom '+(s.pos%s.n+1)+'. Jalan terbuka: '+dirs.map(d=>({up:'atas',down:'bawah',left:'kiri',right:'kanan'})[d]).join(', ')+'. Roket di baris '+(1+Math.floor(s.exit/s.n))+', kolom '+(1+s.exit%s.n)+'.'+(s.keys.length?' Kunci yang perlu diambil: '+s.keys.flatMap((v,i)=>s.mask&(1<<i)?[]:['baris '+(1+Math.floor(v/s.n))+' kolom '+(1+v%s.n)]).join(', ')+'.':'')+'</p><div class="dpad">'+[['up','↑','Atas'],['left','←','Kiri'],['down','↓','Bawah'],['right','→','Kanan']].map(([a,i,n])=>'<button data-board-act="'+a+'" aria-label="'+n+'">'+i+'</button>').join('')+'</div>';
   }
 };
 const gems=[['●','Bulat'],['▲','Segitiga'],['★','Bintang'],['◆','Wajik'],['♥','Hati'],['✚','Plus']];
-function signal(a,b){return [a.reduce((n,c,i)=>n+Number(b[i]===c),0),a.filter(c=>b.includes(c)).length-a.reduce((n,c,i)=>n+Number(b[i]===c),0)];}
+const codeMasks=new WeakMap();
+const formCounts=Array.from({length:64},(_,mask)=>mask.toString(2).replace(/0/g,'').length);
+function codeMask(row){
+  let mask=codeMasks.get(row);
+  if(mask===undefined){mask=row.reduce((bits,v)=>bits|(1<<v),0);codeMasks.set(row,mask);}
+  return mask;
+}
+function signal(a,b){
+  let hit=0;for(let i=0;i<a.length;i++)if(a[i]===b[i])hit++;
+  return [hit,formCounts[codeMask(a)&codeMask(b)]-hit];
+}
 function codes(n,size){
   let rows=[[]];for(let i=0;i<size;i++)rows=rows.flatMap(seq=>Array.from({length:n},(_,x)=>x).filter(x=>!seq.includes(x)).map(x=>seq.concat(x)));return rows;
 }
@@ -108,25 +147,37 @@ function uniqueHints(answer,pool){
   let possible=pool.slice();const hints=[];
   while(possible.length>1){
     let best=null;
-    for(const guess of shuffle(pool).slice(0,80)){
+    for(const guess of shuffle(pool).slice(0,pool.length>120?24:40)){
       const [hit,near]=signal(guess,answer);if(hit===answer.length)continue;
       const kept=possible.filter(p=>{const a=signal(guess,p);return a[0]===hit&&a[1]===near;});
       if(kept.length<possible.length&&(!best||kept.length<best.kept.length))best={guess,hit,near,kept};
       if(kept.length===1)break;
     }
-    if(!best)continue;
+    if(!best){
+      const guess=possible.find(p=>p.some((v,i)=>v!==answer[i]));
+      const [hit,near]=signal(guess,answer);
+      best={guess,hit,near,kept:possible.filter(p=>{const r=signal(guess,p);return r[0]===hit&&r[1]===near;})};
+    }
     hints.push({guess:best.guess,hit:best.hit,near:best.near});possible=best.kept;
   }
   return hints;
 }
 function jewel(n){return '<span class="gem gem-'+n+'" aria-label="'+gems[n][1]+'">'+gems[n][0]+'</span>';}
 const codeGame={
-  start(l){const n=3+l,size=l===3?4:3,pool=codes(n,size),answer=pool[randInt(pool.length)];return {n,size,answer,hints:uniqueHints(answer,pool),draft:[],attempts:[],done:false};},
+  start(l){
+    const {n,size,extra,given}=gameRule('sandi',l),pool=codes(n,size);
+    const answer=typeof ambilMisi==='function'?pool[ambilMisi('kode-'+l,pool.map((_,i)=>i))[0]]:pool[randInt(pool.length)];
+    const hints=uniqueHints(answer,pool);
+    const reserve=shuffle(pool.filter(seq=>!hints.some(h=>h.guess===seq)&&seq!==answer)).slice(0,extra).map(guess=>{const [hit,near]=signal(guess,answer);return {guess,hit,near};});
+    return {n,size,answer,hints,reserve,given:given?randInt(size):-1,draft:[],attempts:[],done:false};
+  },
   act(s,a){
+    if(a==='clue'&&s.reserve?.length){s.hints.push(s.reserve.shift());return {message:'Satu petunjuk baru terbuka.'};}
     if(a==='erase'){s.draft.pop();return;}
     if(a==='guess'){
       if(s.draft.length!==s.size)return;
       const guess=s.draft.slice(),[hit,near]=signal(guess,s.answer);
+      if(s.attempts.some(r=>r.guess.every((v,i)=>v===guess[i]))){s.draft=[];return {message:'Tebakan ini sudah diperiksa. Coba susunan yang berbeda.'};}
       s.attempts.push({guess,hit,near});s.done=hit===s.size;s.draft=[];
       return {message:s.done?'Kode terbuka!':'Petunjuk dari tebakanmu sudah ditambahkan.'};
     }
@@ -135,20 +186,24 @@ const codeGame={
   won:s=>s.done,score:s=>Math.max(10,100-12*(s.attempts.length-1)),
   view(s){
     const clues=s.hints.concat(s.attempts);return '<p class="game-rule">Temukan '+s.size+' bentuk berbeda. <b>Tepat</b> berarti bentuk dan posisi cocok. <b>Pindah</b> berarti bentuknya ada, tetapi tempatnya berbeda.</p>'+
-      '<table class="code-clues"><caption>Petunjuk kode</caption><thead><tr><th>Susunan</th><th>Tepat</th><th>Pindah</th></tr></thead><tbody>'+clues.map(r=>'<tr><td>'+r.guess.map(jewel).join('')+'</td><td>'+r.hit+'</td><td>'+r.near+'</td></tr>').join('')+'</tbody></table>'+
-      '<p class="game-label">Susunanmu</p><div class="code-slots">'+Array.from({length:s.size},(_,i)=>s.draft[i]===undefined?'<span class="empty-slot">·</span>':jewel(s.draft[i])).join('')+'</div><div class="code-palette">'+gems.slice(0,s.n).map((g,n)=>'<button aria-label="'+g[1]+'" data-board-act="'+n+'" '+(s.draft.includes(n)||s.draft.length===s.size?'disabled':'')+'>'+jewel(n)+'</button>').join('')+'</div>'+
+      (Number.isInteger(s.given)&&s.given>=0?'<p class="game-label">Posisi '+(1+s.given)+' berisi '+gems[s.answer[s.given]][1].toLowerCase()+'.</p>':'')+'<table class="code-clues"><caption>Petunjuk kode</caption><thead><tr><th>Susunan</th><th>Tepat</th><th>Pindah</th></tr></thead><tbody>'+clues.map(r=>'<tr><td>'+r.guess.map(jewel).join('')+'</td><td>'+r.hit+'</td><td>'+r.near+'</td></tr>').join('')+'</tbody></table>'+
+      (s.reserve?.length?'<div class="actions"><button class="small-action" data-board-act="clue">Buka petunjuk tambahan ('+s.reserve.length+')</button></div>':'')+'<p class="game-label">Susunanmu</p><div class="code-slots">'+Array.from({length:s.size},(_,i)=>s.draft[i]===undefined?'<span class="empty-slot">·</span>':jewel(s.draft[i])).join('')+'</div><div class="code-palette">'+gems.slice(0,s.n).map((g,n)=>'<button aria-label="'+g[1]+'" data-board-act="'+n+'" '+(s.draft.includes(n)||s.draft.length===s.size?'disabled':'')+'>'+jewel(n)+'</button>').join('')+'</div>'+
       '<div class="actions"><button class="bigbtn light" data-board-act="erase" '+(!s.draft.length?'disabled':'')+'>Hapus terakhir</button><button class="bigbtn" data-board-act="guess" '+(s.draft.length!==s.size?'disabled':'')+'>Periksa kode</button></div>';
   }
 };
+const sosPatterns=new Map();
 function sosLines(board,n,pos){
-  const lines=[];
-  for(const [dx,dy] of [[1,0],[0,1],[1,1],[1,-1]])for(let offset=0;offset<3;offset++){
-    const x=pos%n-offset*dx,y=Math.floor(pos/n)-offset*dy,endX=x+2*dx,endY=y+2*dy;
-    if(Math.min(x,y,endX,endY)<0||Math.max(x,y,endX,endY)>=n)continue;
-    const ids=[0,1,2].map(i=>(y+i*dy)*n+x+i*dx);
-    if(ids.map(i=>board[i]).join('')==='SOS')lines.push(ids);
+  if(!sosPatterns.has(n)){
+    const groups=Array.from({length:n*n},()=>[]);
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++)for(const [dx,dy] of [[1,0],[0,1],[1,1],[1,-1]]){
+      const endX=x+2*dx,endY=y+2*dy;
+      if(endX<0||endY<0||endX>=n||endY>=n)continue;
+      const ids=[y*n+x,(y+dy)*n+x+dx,endY*n+endX];
+      for(const i of ids)groups[i].push(ids);
+    }
+    sosPatterns.set(n,groups);
   }
-  return lines;
+  return sosPatterns.get(n)[pos].filter(([a,b,c])=>board[a]==='S'&&board[b]==='O'&&board[c]==='S');
 }
 function sosPut(s,i,char,who){
   s.board[i]=char;s.last=i;
@@ -157,19 +212,19 @@ function sosPut(s,i,char,who){
 function sosBot(s){
   let best=-Infinity,picks=[];
   for(let i=0;i<s.board.length;i++)if(!s.board[i])for(const c of ['S','O']){
-    s.board[i]=c;const gain=sosLines(s.board,s.n,i).length;let risk=0;
-    if(!gain&&s.level>1){
+    s.board[i]=c;const gain=sosLines(s.board,s.n,i).length;let risk=0,chain=0,threats=0;
+    if((!gain&&s.level>=3)||(gain&&s.level>=6)){
       for(let j=0;j<s.board.length;j++)if(!s.board[j])for(const v of ['S','O']){
-        s.board[j]=v;risk=Math.max(risk,sosLines(s.board,s.n,j).length);s.board[j]='';
+        s.board[j]=v;const next=sosLines(s.board,s.n,j).length;if(gain)chain=Math.max(chain,next);else{risk=Math.max(risk,next);if(next)threats++;}s.board[j]='';
       }
     }
-    s.board[i]='';const score=gain*(s.level===1?2:10)-risk*(s.level===3?3:1)+(s.level===1?Math.random()*3:Math.random()*.2);
+    s.board[i]='';const score=gain*(3+s.level)+chain*(s.level/2)-risk*(s.level/2)-threats*(s.level>=8?.12:0)+Math.random()*Math.max(.18,4.9-s.level*.54);
     if(score>best){best=score;picks=[i,c];}
   }
   return picks;
 }
 const sosGame={
-  start(l){const n=l+3;return {n,level:l,board:Array(n*n).fill(''),letter:'S',scores:[0,0],lines:[],last:-1};},
+  start(l){const {n}=gameRule('sos',l),s={n,level:l,board:Array(n*n).fill(''),letter:'S',scores:[0,0],lines:[],last:-1};if(typeof hurufAwalSos==='function')hurufAwalSos(s);return s;},
   act(s,a){
     if(['S','O'].includes(a)){s.letter=a;return;}
     const i=Number(a);if(!Number.isInteger(i)||i<0||i>=s.board.length||s.board[i])return;
@@ -183,14 +238,13 @@ const sosGame={
   draw:s=>!s.board.includes('')&&s.scores[0]===s.scores[1],
   score:s=>s.scores[0],
   view(s){const marked=new Set(s.lines.flatMap(l=>l.ids));
-    return '<p class="game-rule">Pilih S atau O, lalu ketuk petak kosong. Setiap garis S–O–S lurus atau diagonal bernilai satu poin dan memberimu giliran tambahan. Papan penuh mengakhiri permainan.</p><div class="game-status"><b>Kamu '+s.scores[0]+'</b><b>Komputer '+s.scores[1]+'</b></div><div class="letter-select">'+['S','O'].map(c=>'<button data-board-act="'+c+'" aria-pressed="'+(s.letter===c)+'">'+c+'</button>').join('')+'</div><div class="sos-board" style="--n:'+s.n+'">'+s.board.map((c,i)=>'<button class="'+(marked.has(i)?'linked ':'')+(s.last===i?'latest':'')+'" data-board-act="'+i+'" '+(c?'disabled':'')+' aria-label="Baris '+(1+Math.floor(i/s.n))+', kolom '+(1+i%s.n)+', '+(c||'kosong')+'">'+(c||'·')+'</button>').join('')+'</div>';
+    return '<p class="game-rule">Pilih S atau O, lalu ketuk petak kosong. Setiap garis S–O–S lurus atau diagonal bernilai satu poin dan memberimu giliran tambahan. Papan penuh mengakhiri permainan.'+(s.preplaced?' Ada '+s.preplaced+' huruf awal bersama di papan.':'')+'</p><div class="game-status"><b>Kamu '+s.scores[0]+'</b><b>Komputer '+s.scores[1]+'</b></div><div class="letter-select">'+['S','O'].map(c=>'<button data-board-act="'+c+'" aria-pressed="'+(s.letter===c)+'">'+c+'</button>').join('')+'</div><div class="sos-board" style="--n:'+s.n+'">'+s.board.map((c,i)=>'<button class="'+(marked.has(i)?'linked ':'')+(s.last===i?'latest':'')+'" data-board-act="'+i+'" '+(c?'disabled':'')+' aria-label="Baris '+(1+Math.floor(i/s.n))+', kolom '+(1+i%s.n)+', '+(c||'kosong')+'">'+(c||'·')+'</button>').join('')+'</div>';
   }
 };
-const boards=[
- [[3,14],[9,20],[18,29],[16,7],[25,13],[34,23]],
- [[3,17],[8,20],[19,32],[27,40],[16,6],[28,15],[39,25],[47,34]],
- [[2,18],[10,24],[21,38],[36,53],[45,58],[17,7],[30,12],[43,29],[56,41],[62,49]]
-];
+function defaultJumps(l){
+  const {n,up,down}=gameRule('tangga',l),end=n*n;
+  return Array.from({length:up+down},(_,i)=>i<up?[2+2*i,end-2-2*i]:[end-2-2*i,2+2*i]);
+}
 function snakeFall(s,pos,die){
   const end=s.n*s.n,next=pos+die;
   if(next>end)return pos;
@@ -212,7 +266,7 @@ function snakePaths(s){
   return '<svg class="snake-paths" viewBox="0 0 '+s.n+' '+s.n+'" aria-hidden="true">'+shapes.join('')+'</svg>';
 }
 const snakeGame={
-  start(l){const n=5+l;return {n,level:l,jumps:boards[l-1],pos:[1,1],dice:[],moves:0,last:'Kamu mulai di petak 1.'};},
+  start(l){const {n}=gameRule('tangga',l);return {n,level:l,jumps:typeof papanTanggaBaru==='function'?papanTanggaBaru(l):defaultJumps(l),pos:[1,1],dice:[],moves:0,last:'Kamu mulai di petak 1.'};},
   act(s,a){
     if(a==='roll'){if(s.dice.length)return;s.dice=rollDice(s.level);return {message:'Hasil dadu '+s.dice.join(' dan ')+'.'};}
     const index=Number(a);if(!Number.isInteger(index)||!s.dice[index])return;
@@ -245,43 +299,74 @@ function gameMenu(){
   gameRound=null;gameMessage='';
   const best=gameStorage('scores',{});main.innerHTML='<section class="game-hero">'+clay('game')+'<div><h1>Taman Game</h1><p>Pilih permainan, lalu tentukan tingkat tantanganmu.</p></div></section>'+lifeSummary()+'<div class="game-grid">'+Object.entries(tamanInfo).map(([id,[name,art,description,color]])=>{
     const records=gameLevels.map((l,i)=>best[id+'/'+(i+1)]).filter(Number.isFinite);
-    return '<a class="game-card tone-'+color+'" href="#game/'+id+'">'+clay(art)+'<div><h2>'+name+'</h2><p>'+description+'</p><small>'+(records.length?'Rekor '+Math.max(...records)+' poin':'3 level')+'</small></div></a>';
+    return '<a class="game-card tone-'+color+'" href="#game/'+id+'">'+clay(art)+'<div><h2>'+name+'</h2><p>'+description+'</p><small>'+(records.length?'Rekor '+Math.max(...records)+' poin':'10 level')+'</small></div></a>';
   }).join('')+'</div>';
 }
-function gameRoute(id,level){
+let gateRequest=0;
+async function gameRoute(id,level){
+  if(!wajibPilihKelas()){clearTimeout(raceTick);gameRound=null;return;}
+  const request=++gateRequest,href=location.hash,user={...walletUser(),seed:legacyStars()};
+  clearTimeout(raceTick);
+  const current=()=>request===gateRequest&&location.hash===href&&walletUser().profile.key===user.profile.key;
+  main.innerHTML='<div class="inner"><section class="sheet"><p role="status">Memeriksa kunci Taman Game…</p></section></div>';
+  let state,failed=false;
+  try{
+    state=await wallet();
+    if(!state.unlocked&&(state.pending||state.balance||state.synced||player))state=await syncWallet(user);
+  }catch{failed=true;}
+  if(!current())return;
+  if(state?.unlocked){openGameRoute(id,level);document.title=(main.querySelector('h1')?.textContent||'Taman Game')+' · Pulau Pintar';return;}
+  gameRound=null;gameMessage='';
+  const balance=state?.balance||0,mixed=topics.find(t=>t.mix&&t.grade===grade&&t.semester===semester);
+  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<section class="sheet game-setup">'+clay('game')+'<h1>Buka Taman Game</h1><p>Kumpulkan 100 bintang dari kuis kelas '+grade+'. Setelah terbuka, akses game tetap milikmu. Bintangmu tetap utuh.</p><progress class="park-progress" max="100" value="'+Math.min(100,balance)+'"></progress><p><b>'+balance+' / 100 bintang</b></p><p>'+(failed?'Saldo terbaru belum bisa diperiksa. Hubungkan internet untuk menyinkronkan bintang.':'Kurang '+Math.max(0,100-balance)+' bintang lagi.')+'</p><div class="actions">'+btn('Main kuis kelas '+grade,mixed?route('bab',mixed):'#belajar')+'<button data-recheck-park class="bigbtn light">Periksa saldo</button></div><p class="player-note"><a href="#pemain">Pulihkan pemain dari HP lama</a></p></section></div>';
+  if(state)paintWallet(state);document.title='Buka Taman Game · Pulau Pintar';
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-recheck-park]'))render();});
+function openGameRoute(id,level){
   if(!Object.hasOwn(tamanInfo,id)){gameMenu();return;}
   const info=tamanInfo[id],engine=tamanEngine(id);
   if(!engine){main.innerHTML=back('#game','Taman Game')+'<p>Permainan belum selesai dimuat. Muat ulang halaman.</p>';return;}
-  const l=Number(level),valid=[1,2,3].includes(l),best=gameStorage('scores',{});
+  const l=Number(level),valid=/^(?:[1-9]|10)$/.test(String(level)),best=gameStorage('scores',{});
   if(!valid){gameRound=null;gameMessage='';main.innerHTML='<div class="inner">'+back('#game','Taman Game')+'<section class="sheet game-setup">'+clay(info[1])+'<h1>'+info[0]+'</h1><p>'+info[2]+'</p><h2>Pilih level</h2><div class="game-levels">'+gameLevels.map((label,i)=>{
-    const k=id+'/'+(i+1);return '<a href="#game/'+k+'" data-enter-game class="level-option">'+clay(['biologi','roket','bintang'][i])+'<b>'+label+'</b><small>'+(Number.isFinite(best[k])?'Rekor '+best[k]+' poin':gameDetails[id][i])+'</small></a>';
+    const k=id+'/'+(i+1);return '<a href="#game/'+k+'" data-enter-game class="level-option">'+clay(['biologi','roket','bintang'][Math.min(2,Math.floor(i/3))])+'<b>Level '+(i+1)+' · '+label+'</b><small>'+(Number.isFinite(best[k])?'Rekor '+best[k]+' poin':gameDetail(id,i+1))+'</small></a>';
   }).join('')+'</div></section></div>';return;}
-  const key=id+'/'+l,who=player?.key||'tamu';const active=gameRound?.key===key&&gameRound.owner===who;
-  if(!active){gameRound=gameStorage(key,null,true);if(gameRound?.id==='balap')gameRound.state.running=false;if(gameRound?.owner!==who||gameRound?.v!==1||gameRound?.key!==key){gameRound=newGame(id,l);}gameMessage='';}
+  const key=id+'/'+l,who=player?.key||'tamu',school=gameClass(id),slot=gameSlot(key,school);
+  const active=gameRound?.key===key&&gameRound.owner===who&&(!school||gameRound.schoolGrade===school);
+  if(!active){
+    let saved=gameStorage(slot,null,true);
+    const usable=r=>r&&r.v===1&&r.key===key&&r.owner===who&&r.id===id&&r.state;
+    if(!saved&&school){
+      const old=gameStorage(key,null,true);
+      if(usable(old)&&(!old.schoolGrade||old.schoolGrade===school)){
+        old.schoolGrade=school;old.slot=slot;writeGame(key,old,true);writeGame(slot,old,true);saved=old;
+      }
+    }
+    gameRound=usable(saved)?saved:newGame(id,l);
+    if(gameRound.id==='balap')gameRound.state.running=false;
+    gameMessage='';
+  }
   showGame();
 }
-const gameDetails={
-  kata:['Kata sehari-hari','Hubungkan dua petunjuk','Tantangan kata abstrak'],balap:['Lintasan santai','Lintasan berkelok','Lintasan cepat'],
-  puzzle:['3 × 3 · acakan pendek','3 × 3 · acakan panjang','4 × 4 · acakan panjang'],
-  labirin:['6 × 6 · cari roket','9 × 9 · satu kunci','12 × 12 · dua kunci'],
-  sandi:['3 posisi · 4 bentuk','3 posisi · 5 bentuk','4 posisi · 6 bentuk'],
-  catur:['Komputer pemula','Komputer menimbang balasan','Komputer berpikir lebih jauh'],
-  sos:['Papan 4 × 4','Papan 5 × 5','Papan 6 × 6'],tangga:['36 petak · satu dadu','49 petak · pilih dadu','64 petak · pilih dadu']
-};
-function newGame(id,l){const r={v:1,id,l,key:id+'/'+l,owner:player?.key||'tamu',state:tamanEngine(id).start(l),finished:''};writeGame(r.key,r,true);return r;}
+function gameClass(id){return id==='kata'&&typeof kelasAktif==='function'?kelasAktif():null;}
+function gameSlot(key,school){return school?key+'/kelas-'+school:key;}
+function newGame(id,l){
+  const key=id+'/'+l,schoolGrade=gameClass(id),slot=gameSlot(key,schoolGrade);
+  const r={v:1,id,l,key,slot,schoolGrade,owner:player?.key||'tamu',state:tamanEngine(id).start(l),finished:''};
+  writeGame(slot,r,true);return r;
+}
 function showGame(){
   clearTimeout(raceTick);
   const r=gameRound,[name]=tamanInfo[r.id],engine=tamanEngine(r.id);
-  let html='<div class="inner game-inner">'+back('#game/'+r.id,'Pilih level')+'<section class="sheet game-sheet"><div class="game-heading">'+clay(tamanInfo[r.id][1])+'<div><p class="context">Taman Game · '+gameLevels[r.l-1]+'</p><h1>'+name+'</h1></div></div>';
+  let html='<div class="inner game-inner">'+back('#game/'+r.id,'Pilih level')+'<section class="sheet game-sheet"><div class="game-heading">'+clay(tamanInfo[r.id][1])+'<div><p class="context">Taman Game · Level '+r.l+' · '+gameLevels[r.l-1]+'</p><h1>'+name+'</h1></div></div>';
   if(r.finished){
     const win=r.finished==='win',draw=r.finished==='draw',best=gameStorage('scores',{})[r.key];
-    html+='<div class="game-finish">'+(win?confetti():'')+'<div class="prize-orbit">'+sprite(win?'cup':'planet')+'</div><h2>'+(win?'Tantangan selesai!':draw?'Permainan seri':r.id==='balap'?'Mobil menyentuh pembatas':r.id==='kata'?'Kesempatan habis':'Komputer menang')+'</h2><p>'+(r.id==='sos'?'Kamu '+r.state.scores[0]+' · Komputer '+r.state.scores[1]+'<br>':'')+(win?'Skormu <b>'+engine.score(r.state)+' poin</b>. ':'')+(Number.isFinite(best)?'Rekor di perangkat ini '+best+' poin.':'')+'</p><div class="actions"><button class="bigbtn" data-game-new>Main lagi</button>'+(r.l<3?btn('Level berikutnya','#game/'+r.id+'/'+(r.l+1),true):btn('Game lain','#game',true))+'</div></div>';
+    html+='<div class="game-finish">'+(win?confetti():'')+'<div class="prize-orbit">'+sprite(win?'cup':'planet')+'</div><h2>'+(win?'Tantangan selesai!':draw?'Permainan seri':r.id==='balap'?'Mobil menyentuh pembatas':r.id==='kata'?'Kesempatan habis':'Komputer menang')+'</h2><p>'+(r.id==='sos'?'Kamu '+r.state.scores[0]+' · Komputer '+r.state.scores[1]+'<br>':'')+(win?'Skormu <b>'+engine.score(r.state)+' poin</b>. ':'')+(Number.isFinite(best)?'Rekor di perangkat ini '+best+' poin.':'')+'</p><div class="actions"><button class="bigbtn" data-game-new>Main lagi</button>'+(r.l<gameLevels.length?btn('Ke level '+(r.l+1),'#game/'+r.id+'/'+(r.l+1),true):btn('Game lain','#game',true))+'</div></div>';
   }else{
     html+=engine.view(r.state)+'<p class="game-live" role="status">'+esc(gameMessage)+'</p><details class="game-reset"><summary>Mulai ulang permainan</summary><button class="bigbtn light" data-game-new>Mulai dari awal</button></details>';
   }
   if(r.finished!=='win')html+='<div class="rescue-area">'+lifeSummary()+(r.undo?'<button data-game-rescue class="bigbtn light">Pakai 1 nyawa · kembali satu langkah</button>':'')+'<small>Bintang dari kuis dapat dipakai untuk mengulang satu langkah. <a href="#belajar">Main kuis</a></small><p role="status" data-wallet-message></p></div>';
   main.innerHTML=html+'</section></div>';refreshWallet();
-  if(r.id==='balap'&&!r.finished&&r.state.running&&!document.hidden)raceTick=setTimeout(()=>gameAction('tick'),Math.max(0,r.state.tickAt-Date.now()));
+  if(r.id==='balap'&&!r.finished&&r.state.running&&!r.state.manual&&!document.hidden)raceTick=setTimeout(()=>gameAction('tick'),Math.max(0,r.state.tickAt-Date.now()));
 }
 function gameAction(value){
   if(rescuing||!location.hash.startsWith('#game/')||!gameRound||gameRound.finished)return;
@@ -296,7 +381,7 @@ function gameAction(value){
   else if(r.id==='kata'&&value.startsWith('word:'))play(r.state.mistakes?'try':'good');
   else if(r.id==='balap'&&value==='drive'&&r.state.running)play('start');
   else if(r.id!=='balap'&&before!==JSON.stringify(r.state))play('tap');
-  writeGame(r.key,r,true);showGame();movePieces(positions);
+  writeGame(r.slot||r.key,r,true);showGame();movePieces(positions);
   if(r.id==='balap'&&value==='tick')return;
   if(r.id==='catur')return;
   const buttons=[...main.querySelectorAll('[data-board-act]:not(:disabled)')];(buttons.find(b=>b.dataset.boardAct===value)||buttons[0]||main.querySelector('[data-game-new]'))?.focus({preventScroll:true});
@@ -325,14 +410,14 @@ document.addEventListener('pointerup',e=>{
 
 function canUndo(id,value,before,after){
   switch(id){
-    case 'puzzle':return value!=='peek';
+    case 'puzzle':return !['peek','labels'].includes(value);
     case 'labirin':return true;
     case 'sandi':return value==='guess';
     case 'sos':return !['S','O'].includes(value);
     case 'tangga':return value!=='roll';
     case 'catur':return JSON.parse(before).fen!==after.fen;
     case 'kata':return value.startsWith('word:');
-    case 'balap':return value==='tick';
+    case 'balap':return value==='tick'||value==='advance';
   }
   return false;
 }
@@ -343,9 +428,9 @@ async function rescueGame(){
     const result=await wallet({rescue:undo.id});
     if(!result.ok){const msg=main.querySelector('[data-wallet-message]');if(msg)msg.textContent='Masih perlu '+(lifePrice-result.balance)+' bintang lagi untuk satu nyawa.';return;}
     // Save restored state even after navigation. A retry with the same rescue ID costs nothing extra.
-    r.state=undo.state;r.finished='';r.undo=null;save('sessionStorage','game-'+r.owner+'-'+r.key,r);
+    r.state=undo.state;r.finished='';r.undo=null;save('sessionStorage','game-'+r.owner+'-'+(r.slot||r.key),r);
     if(gameRound===r&&location.hash==='#game/'+r.key){gameMessage='Satu nyawa dipakai. Langkah terakhir dikembalikan.';showGame();}
-  }catch{const msg=main.querySelector('[data-wallet-message]');if(msg)msg.textContent='Dompet belum bisa dibuka. Coba lagi.';}
+  }catch{const msg=main.querySelector('[data-wallet-message]');if(msg)msg.textContent='Penyelamatan perlu koneksi ke Turso. Hubungkan internet dan coba lagi dengan langkah yang sama.';}
   finally{rescuing=false;if(btn?.isConnected)btn.disabled=false;}
 }
 function stopRace(){

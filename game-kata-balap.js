@@ -41,20 +41,27 @@ const wordCards=[
 ['abstraksi','Aku membantu model tetap berguna meski detail asli sangat banyak.','Aku memilih hal penting untuk tujuan tertentu.','Peta jalur kereta adalah contoh penyederhanaan ini.']
 ]];
 const wordGame={
-  start(l){return {level:l,deck:shuffle(wordCards[l-1].map((_,i)=>i)).slice(0,5),round:0,hints:1,mistakes:0,spent:0,tries:[],over:false};},
+  start(l){
+    const t=gameRule('kata',l),ids=wordCards[t.bank].map((_,i)=>i);
+    const grade=typeof kelasAktif==='function'?kelasAktif():null;
+    const cards=typeof kataRondeKelas==='function'?kataRondeKelas(grade,t):null;
+    const deck=cards?cards.map((_,i)=>i):typeof ambilMisi==='function'?ambilMisi('kata-bank-'+t.bank,ids,t.length):shuffle(ids).slice(0,t.length);
+    return {level:l,bank:t.bank,grade,cards,deck,round:0,hints:t.hints,initialHints:t.hints,limit:t.lives,mistakes:0,spent:0,tries:[],over:false};
+  },
   act(s,a){
+    if(s.over||s.round>=s.deck.length)return;
     if(a==='clue'&&s.hints<3){s.hints++;s.spent++;return;}
     if(!a.startsWith('word:'))return;
-    const word=a.slice(5).normalize('NFC').toLocaleLowerCase('id').trim(),answer=wordCards[s.level-1][s.deck[s.round]][0];
+    const word=a.slice(5).normalize('NFC').toLocaleLowerCase('id').trim(),answer=(s.cards||wordCards[s.bank??(s.level-1)])[s.deck[s.round]][0];
     if(!word||word.length>40||s.tries.includes(word))return {message:'Masukkan tebakan yang berbeda.'};
-    if(word===answer){s.round++;s.hints=1;s.mistakes=0;s.tries=[];return {message:s.round===5?'Lima kata terpecahkan!':'Tepat! Sekarang pecahkan kata berikutnya.'};}
-    s.tries.push(word);s.mistakes++;s.spent+=2;if(s.mistakes>=4)s.over=true;
+    if(word===answer){s.round++;s.hints=s.initialHints||1;s.mistakes=0;s.tries=[];return {message:s.round===s.deck.length?'Semua kata terpecahkan!':'Tepat! Sekarang pecahkan kata berikutnya.'};}
+    s.tries.push(word);s.mistakes++;s.spent+=2;if(s.mistakes>=(s.limit||4))s.over=true;
     return {message:'Kata itu belum cocok. Baca kembali petunjuk atau buka petunjuk lain.'};
   },
-  won:s=>s.round===5,lost:s=>s.over,score:s=>Math.max(15,100-2*s.spent),
+  won:s=>s.round===s.deck.length,lost:s=>s.over,score:s=>Math.max(15,100-2*s.spent),
   view(s){
-    const row=wordCards[s.level-1][s.deck[s.round]],hints=row.slice(1,s.hints+1);
-    return '<p class="game-rule">Temukan lima kata. Setiap kata memberi empat kesempatan. Membuka petunjuk tambahan mengurangi skor akhir.</p><div class="game-status"><b>Kata '+(s.round+1)+' dari 5</b><b>'+ (4-s.mistakes)+' kesempatan</b></div><div class="word-clues"><ol>'+hints.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ol><b>'+row[0].length+' huruf</b></div><form class="word-form" data-word-form><label for="tebakan">Tebakanmu</label><div><input id="tebakan" name="tebakan" maxlength="40" autocomplete="off" required><button type="submit" class="bigbtn">Tebak</button></div></form><button class="small-action" data-board-act="clue" '+(s.hints===3?'disabled':'')+'>Buka petunjuk tambahan</button>'+(s.tries.length?'<p>Sudah dicoba: '+s.tries.map(esc).join(', ')+'</p>':'');
+    const row=(s.cards||wordCards[s.bank??(s.level-1)])[s.deck[s.round]],hints=row.slice(1,s.hints+1);
+    return '<p class="game-rule">Temukan '+s.deck.length+' kata. Setiap kata memberi '+(s.limit||4)+' kesempatan. Membuka petunjuk tambahan mengurangi skor akhir.</p><div class="game-status"><b>Kata '+(s.round+1)+' dari '+s.deck.length+'</b><b>'+ ((s.limit||4)-s.mistakes)+' kesempatan</b></div><div class="word-clues"><ol>'+hints.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ol><b>'+row[0].replace(/[^a-z]/g,'').length+' huruf</b></div><form class="word-form" data-word-form><label for="tebakan">Tebakanmu</label><div><input id="tebakan" name="tebakan" maxlength="40" autocomplete="off" required><button type="submit" class="bigbtn">Tebak</button></div></form><button class="small-action" data-board-act="clue" '+(s.hints===3?'disabled':'')+'>Buka petunjuk tambahan</button>'+(s.tries.length?'<p>Sudah dicoba: '+s.tries.map(esc).join(', ')+'</p>':'');
   }
 };
 document.addEventListener('submit',e=>{if(!e.target.matches('[data-word-form]'))return;e.preventDefault();gameAction('word:'+e.target.elements.tebakan.value);main.querySelector('#tebakan')?.focus();});
@@ -69,13 +76,18 @@ function raceTrack(l,len){
   return rows;
 }
 const raceGame={
-  start(l){const len=[24,36,48][l-1];return {len,level:l,road:raceTrack(l,len+5),lane:1,distance:0,coins:0,running:false,crash:false};},
+  start(l){
+    const {length:len,delay}=gameRule('balap',l),track=typeof jenisLintasan==='function'?jenisLintasan(l,len+5):null;
+    return {len,delay,level:l,kind:track?.jenis,road:track?.rows||raceTrack(l,len+5),lane:1,distance:0,coins:0,running:false,crash:false,manual:false};
+  },
   act(s,a){
-    if(a==='drive'){s.running=!s.running;s.tickAt=Date.now()+[1150,850,640][s.level-1];return;}
+    if(a==='pace'&&!s.running){s.manual=!s.manual;return;}
+    if(a==='advance'&&s.running&&s.manual)a='tick';
+    if(a==='drive'){s.running=!s.running;s.tickAt=Date.now()+(s.delay??[1150,850,640][s.level-1]);return;}
     if(!s.running)return;
     if(a==='left'||a==='right'){s.lane=Math.max(0,Math.min(2,s.lane+(a==='left'?-1:1)));return;}
     if(a!=='tick')return;
-    s.tickAt=Date.now()+[1150,850,640][s.level-1];
+    s.tickAt=Date.now()+(s.delay??[1150,850,640][s.level-1]);
     const row=s.road[s.distance];
     if(row.blocking.includes(s.lane)){s.crash=true;s.running=false;return {message:'Mobil menyentuh pembatas.'};}
     if(row.coin===s.lane)s.coins++;
@@ -84,6 +96,6 @@ const raceGame={
   won:s=>s.distance===s.len,lost:s=>s.crash,score:s=>Math.round(50+50*s.coins/s.len),
   view(s){
     const rows=Array.from({length:5},(_,idx)=>s.road[s.distance+4-idx]);
-    return '<p class="game-rule">Capai garis akhir. Baris terbawah akan kamu lewati berikutnya. Arahkan mobil ke bintang dan hindari kerucut. Gunakan tombol kiri/kanan atau panah papan ketik.</p><div class="game-status"><b>'+s.distance+' / '+s.len+' ruas</b><b>★ '+s.coins+'</b></div><div class="race-track" aria-label="Lintasan tiga lajur">'+rows.map(row=>'<div class="race-row">'+[0,1,2].map(n=>'<span>'+(row.blocking.includes(n)?'🚧':row.coin===n?'⭐':'')+'</span>').join('')+'</div>').join('')+'<div class="race-garage">'+[0,1,2].map(n=>'<span>'+(n===s.lane?'<i class="board-token" data-piece="mobil">'+clay('balap')+'</i>':'')+'</span>').join('')+'</div></div><p class="maze-reader">Lajur mobil '+(s.lane+1)+'. Lajur aman berikutnya '+[0,1,2].filter(n=>!s.road[s.distance].blocking.includes(n)).map(n=>n+1).join(', ')+'.</p><div class="race-controls"><button aria-label="Pindah ke kiri" data-board-act="left" '+(!s.running?'disabled':'')+'>←</button><button class="bigbtn" data-board-act="drive">'+(s.running?'Jeda':s.distance?'Lanjut balap':'Mulai balap')+'</button><button aria-label="Pindah ke kanan" data-board-act="right" '+(!s.running?'disabled':'')+'>→</button></div>';
+    return '<p class="game-rule">Capai garis akhir. Baris terbawah akan kamu lewati berikutnya. Arahkan mobil ke bintang dan hindari kerucut. Gunakan tombol kiri/kanan atau panah papan ketik.'+(s.kind?' Jenis lintasan: '+s.kind+'.':'')+'</p><div class="game-status"><b>'+s.distance+' / '+s.len+' ruas</b><b>★ '+s.coins+'</b></div><div class="race-track" aria-label="Lintasan tiga lajur">'+rows.map(row=>'<div class="race-row">'+[0,1,2].map(n=>'<span>'+(row.blocking.includes(n)?'🚧':row.coin===n?'⭐':'')+'</span>').join('')+'</div>').join('')+'<div class="race-garage">'+[0,1,2].map(n=>'<span>'+(n===s.lane?'<i class="board-token" data-piece="mobil">'+clay('balap')+'</i>':'')+'</span>').join('')+'</div></div><p class="maze-reader">Lajur mobil '+(s.lane+1)+'. Lajur aman berikutnya '+[0,1,2].filter(n=>!s.road[s.distance].blocking.includes(n)).map(n=>n+1).join(', ')+'.</p><div class="race-controls"><button aria-label="Pindah ke kiri" data-board-act="left" '+(!s.running?'disabled':'')+'>←</button><button class="bigbtn" data-board-act="drive">'+(s.running?'Jeda':s.distance?'Lanjut balap':'Mulai balap')+'</button><button aria-label="Pindah ke kanan" data-board-act="right" '+(!s.running?'disabled':'')+'>→</button></div><div class="actions">'+(!s.running?'<button class="small-action" data-board-act="pace" aria-pressed="'+!!s.manual+'">Tempo: '+(s.manual?'per langkah':'otomatis')+'</button>':'')+(s.running&&s.manual?'<button class="bigbtn light" data-board-act="advance">Maju satu ruas</button>':'')+'</div>';
   }
 };

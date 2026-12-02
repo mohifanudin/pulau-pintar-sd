@@ -33,7 +33,7 @@ async function remote(p,path,payload) {
   const stop=setTimeout(()=>controller.abort(),8500);
   try{
     const r=await fetch(playerApi+path,{method:'POST',headers:{Authorization:'Bearer '+p.key,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
-    if(!r.ok)throw Error(String(r.status));const data=await r.json();if(!data.ok)throw Error('storage');return data;
+    if(!r.ok)throw Object.assign(Error('Layanan belum tersedia'),{status:r.status});const data=await r.json();if(!data.ok)throw Error('storage');return data;
   }finally{clearTimeout(stop);}
 }
 function pendingJobs(p){
@@ -47,7 +47,7 @@ function pendingJobs(p){
   return [...entries];
 }
 function playerStatus(p){
-  if(!p)return 'Mode tamu · hasil tersimpan di perangkat ini.';
+  if(!p)return 'Tamu · simpan kode pemain untuk membawa dompet ke HP lain.';
   if(syncing.has(p.key))return 'Menyimpan ke Turso…';
   const pending=pendingJobs(p).length;
   if(!p.remote || pending)return 'Tersimpan di perangkat ini. '+(pending?pending+' hasil menunggu dikirim ke Turso.':'Nama menunggu dikirim ke Turso.');
@@ -89,7 +89,7 @@ function playerView(){
     '<form id="profile-form" class="player-form"><label for="nickname">Nama panggilan</label><div><input id="nickname" name="nickname" maxlength="32" autocomplete="off" placeholder="Contoh: Bintang" required><button class="bigbtn" type="submit">Gunakan nama</button></div><p role="alert" id="profile-error"></p></form>'+
     '<div class="profile-box"><b>'+esc(player?'Sedang bermain sebagai '+player.name:'Sedang bermain sebagai tamu')+'</b><p>'+statusHtml()+'</p><div class="actions">'+btn(profileReturn.startsWith('#bab/')?'Kembali ke materi':'Pilih pelajaran',profileReturn)+
     (player?'<button type="button" class="textbtn" data-retry-sync>Kirim ulang data tertunda</button><button type="button" class="textbtn" data-history>Lihat riwayat Turso</button>':'')+'</div><div id="cloud-history" aria-live="polite"></div></div>'+
-    (players.length?'<div class="profile-list"><h2>Pemain di perangkat ini</h2>'+players.map((p,i)=>'<button type="button" data-switch-player="'+i+'" aria-pressed="'+(p.key===player?.key)+'">'+esc(p.name)+'</button>').join('')+'<button type="button" data-guest>Mode tamu</button></div>':'')+'</section></div>';
+    (players.length?'<div class="profile-list"><h2>Pemain di perangkat ini</h2>'+players.map((p,i)=>'<button type="button" data-switch-player="'+i+'" aria-pressed="'+(p.key===player?.key)+'">'+esc(p.name)+'</button>').join('')+'<button type="button" data-guest>Mode tamu</button></div>':'')+transferPanel()+'</section></div>';
 }
 document.addEventListener('submit',e=>{
   if(e.target.id!=='profile-form')return;
