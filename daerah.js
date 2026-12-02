@@ -9,7 +9,7 @@ function regionPage(){
   const t=regionTopic(grade,semester,regionIndex+1);
   const district=ds?districtTopic(grade,semester,(regionIndex+1)*100+districtIndex+1):null;
   const readings=(globalThis.bacaanDaerah?.[region.name]||[]).filter(r=>r.url?.startsWith('https://'));
-  const resources=readings.length?'<h3>Bahan bahasa daerah</h3><ul>'+readings.map(r=>'<li><a target="_blank" rel="noopener" href="'+esc(r.url)+'">'+esc(r.title)+'</a></li>').join('')+'</ul>':'';
+  const resources=readings.length?'<details class="skill-list"><summary>Bacaan dan kamus daerah ('+readings.length+')</summary><ul>'+readings.map(r=>'<li><a target="_blank" rel="noopener" href="'+esc(r.url)+'">'+esc(r.title)+'</a></li>').join('')+'</ul></details>':'';
   main.innerHTML='<div class="inner">'+back('#belajar','Ruang belajar')+'<section class="sheet"><p class="context">Muatan lokal · Pengayaan</p><h1>Jelajah daerah Indonesia</h1><p class="intro">Pilih wilayah yang ingin kamu pelajari. Setiap provinsi memiliki banyak bahasa dan tradisi. Sekolahmu dapat menentukan muatan lokal yang berbeda.</p>'+
   '<div class="library-controls">'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+'</div>'+
   '<div class="library-controls"><label>Provinsi<select id="province">'+daerahIndonesia.map((p,i)=>'<option value="'+i+'" '+(i===regionIndex?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>'+
