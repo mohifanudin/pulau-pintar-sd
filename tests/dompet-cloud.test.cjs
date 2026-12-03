@@ -2,6 +2,16 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{DatabaseSync}=require('node:sqlite');
 const schema=fs.readFileSync(path.join(__dirname,'../api/dompet.sql'),'utf8');
+test('API menerima kedua alamat kuis dan membedakan respons cache menurut origin',async()=>{
+  const worker=(await import('../api/worker.mjs')).default;
+  for(const origin of ['https://quiz.imtiyaz.web.id','https://mohifanudin.github.io','https://example.org']){
+    const res=await worker.fetch(new Request('https://api.test/dompet',{method:'OPTIONS',headers:{Origin:origin}}),{});
+    const allowed=origin!=='https://example.org';
+    assert.equal(res.status,allowed?204:403);
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'),allowed?origin:null);
+    assert.equal(res.headers.get('Vary'),'Origin');
+  }
+});
 test('Turso menjaga ambang 100, konversi 25, pemulihan, dan kuitansi transaksi',async()=>{
   const worker=(await import('../api/worker.mjs')).default,db=new DatabaseSync(':memory:');
   db.exec('CREATE TABLE players (player_key TEXT PRIMARY KEY,nickname TEXT NOT NULL);');db.exec(schema);

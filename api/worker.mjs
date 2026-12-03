@@ -1,4 +1,4 @@
-const SITE_ORIGIN = 'https://mohifanudin.github.io';
+const siteOrigins=new Set(['https://quiz.imtiyaz.web.id','https://mohifanudin.github.io']);
 const SESSION_KEY = /^[a-f0-9]{64}$/;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const NICKNAME = /^[\p{L}\p{M}\p{N} .'’_-]{1,32}$/u;
@@ -79,11 +79,12 @@ async function gameProgress(env,id,{wins=[]}){
 export default {
   async fetch(req, env) {
     const origin=req.headers.get('Origin'), route=new URL(req.url).pathname;
-    const cors={'Access-Control-Allow-Origin':SITE_ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS',
+    const cors={'Access-Control-Allow-Methods':'POST, OPTIONS',
       'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Max-Age':'600',Vary:'Origin',
       'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
     const reply=(status,data)=>Response.json(data,{status,headers:cors});
-    if(origin!==SITE_ORIGIN)return reply(403,{ok:false});
+    if(!siteOrigins.has(origin))return reply(403,{ok:false});
+    cors['Access-Control-Allow-Origin']=origin;
     if(!['/pemain','/hasil','/riwayat','/dompet','/pulih','/progres'].includes(route))return reply(404,{ok:false});
     if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
     if(req.method!=='POST'||!req.headers.get('Content-Type')?.startsWith('application/json'))return reply(400,{ok:false});

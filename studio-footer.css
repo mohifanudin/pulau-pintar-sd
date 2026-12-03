@@ -1,0 +1,23 @@
+.studio-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem 1.25rem;
+  padding-block: 1rem;
+  border-top: 1px solid #d8d9f1;
+}
+.studio-footer .studio-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  margin-inline-start: auto;
+  color: #493593;
+  font: 800 .92rem/1.2 Nunito, system-ui, sans-serif;
+  text-decoration: none;
+}
+.studio-footer .studio-link img { width: 36px; height: 36px; }
+.studio-link:hover, .studio-link:focus-visible { text-decoration: underline; }
+@media (max-width: 650px) {
+  .studio-footer .studio-link { margin-inline-start: 0; }
+}

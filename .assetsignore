@@ -1,0 +1,8 @@
+**/.*
+.git/
+.wrangler/
+api/
+hosting/
+tests/
+**/*.cjs
+**/*.jsonc

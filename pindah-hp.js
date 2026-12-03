@@ -12,8 +12,9 @@ function recoveryKey(code){
   }catch{return null;}
 }
 function transferPanel(){
+  const oldSite=location.hostname==='quiz.imtiyaz.web.id'?'<p>Pernah bermain di alamat GitHub Pages? <a href="https://mohifanudin.github.io/pulau-pintar-sd/#pemain" target="_blank" rel="noopener noreferrer">Ambil kode pemain di alamat lama</a>, lalu masukkan di sini.</p>':'';
   return '<section class="profile-box transfer"><h2>Pindah HP</h2><p>Di HP lama, simpan kode pemainmu. Di HP baru, masukkan kode itu untuk memuat bintang, nyawa, akses Taman Game, dan level yang sudah dimenangkan. Simpan kodenya bersama pendamping. Siapa pun yang memilikinya bisa memakai dompetmu.</p>'+
-    lifeSummary(false)+'<button class="bigbtn light" data-show-code>Tampilkan kode pemain</button><div data-code-output aria-live="polite"></div>'+
+    oldSite+lifeSummary(false)+'<button class="bigbtn light" data-show-code>Tampilkan kode pemain</button><div data-code-output aria-live="polite"></div>'+
     '<form id="restore-player" class="player-form"><label for="restore-key">Kode dari HP lama</label><div><input id="restore-key" name="code" type="password" placeholder="PP1.…" autocapitalize="none" autocomplete="off" spellcheck="false" required><button type="submit" class="bigbtn">Pulihkan pemain</button></div><p role="status" data-restore-status></p></form></section>';
 }
 document.addEventListener('click',async e=>{
