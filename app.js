@@ -35,7 +35,7 @@ function save(store, key, value) {
   try { window[store].setItem(scopedStorageKey(key),JSON.stringify(value)); } catch { /* Play works without storage. */ }
 }
 let grade = Number(read('localStorage','grade',2));
-if(!Number.isInteger(grade)||grade<1||grade>12)grade=2;
+if(!Number.isInteger(grade)||grade<1||grade>14)grade=2;
 let semester = read('localStorage','semester',1) === 2 ? 2 : 1;
 let soundOn = read('localStorage','sound',true) === true;
 let records = read('localStorage','records',{});
@@ -78,7 +78,7 @@ soundControl();
 function key(t){return [t.grade,t.semester,subjects.find(s=>s.title===t.subject).id,t.chapter].join('/');}
 function route(view,t){return '#'+view+'/'+key(t);}
 function subjectHref(s){if(s.title===regionSubject)return '#daerah';if(s.id==='kuis-campuran')return '#belajar';return '#materi/'+grade+'/'+semester+'/'+s.id;}
-function context(t){return 'Kelas '+t.grade+' · Semester '+t.semester+' · '+esc(t.subject);}
+function context(t){return namaJenjang(t.grade)+' · '+periodeJenjang(t.grade,t.semester)+' · '+esc(t.subject);}
 function back(href,label){return '<a class="back" href="'+href+'">'+icon('left')+label+'</a>';}
 function btn(label,href,light=false){return '<a class="bigbtn'+(light?' light':'')+'" href="'+href+'">'+label+'</a>';}
 function switcher(type,values,current,label) {
@@ -86,7 +86,7 @@ function switcher(type,values,current,label) {
 }
 function chapters(s){
   const list=topics.filter(t=>t.grade===grade&&t.semester===semester&&t.subject===s.title);
-  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<p class="context">Kelas '+grade+' · Semester '+semester+'</p><h1 class="view-title">'+s.title+'</h1><p class="intro">Pilih materi, lalu tentukan level tantanganmu. Urutan semester dapat disesuaikan oleh sekolah.</p>'+subjectBooks(s.title)+'<div class="chapter-list">'+list.map(t=>
+  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<p class="context">'+namaJenjang(grade)+' · '+periodeJenjang(grade,semester)+'</p><h1 class="view-title">'+s.title+'</h1><p class="intro">Pilih materi, lalu tentukan level tantanganmu. '+(grade<=12?'Urutan semester dapat disesuaikan oleh sekolah.':'')+'</p>'+subjectBooks(s.title)+'<div class="chapter-list">'+list.map(t=>
     '<a class="chapter" href="'+route('bab',t)+'"><span class="chapter-mark">'+icon('book')+'</span><div><span class="meta">'+(t.bookChapter?'Bab buku '+t.bookChapter:'Materi '+t.chapter)+' · '+t.questions.length+' soal</span><h2>'+quizText(t.title)+'</h2><small>'+levels.map((l,i)=>l.name+' '+roundSize(t,i+1)).join(' · ')+'</small></div><span class="tail">'+icon('right')+'</span></a>'
   ).join('')+'</div></div>';
 }
@@ -104,6 +104,10 @@ let activeTopic;
 function render(){
   clearInterval(tickHandle);
   const [view,g,sem,sub,ch]=location.hash.slice(1).split('/');
+  if(view==='mahasiswa'||view==='umum'){
+    catatPilihanKelas(view==='mahasiswa'?13:14);
+    location.replace('#belajar');return;
+  }
   if(!['kuis','hasil','game'].includes(view))quietEffect();
   document.querySelector('#starsNav').classList.toggle('active',view==='koleksi');
   document.querySelector('#learnNav').classList.toggle('active',!['koleksi','buku','pemain','game'].includes(view));
@@ -117,9 +121,10 @@ function render(){
   document.body.classList.toggle('playing',view==='kuis');
   const s=subjects.find(x=>x.id===sub), t=resolveTopic([g,sem,sub,ch].join('/'));
   if(t?.regional){regionIndex=t.provinceNumber-1;districtIndex=t.districtNumber?t.districtNumber-1:-1;}
-  if(s&&/^(?:[1-9]|1[0-2])$/.test(g)&&['1','2'].includes(sem)){grade=Number(g);semester=Number(sem);save('localStorage','grade',grade);save('localStorage','semester',semester);}
+  if(s&&/^(?:[1-9]|1[0-4])$/.test(g)&&['1','2'].includes(sem)){grade=Number(g);semester=Number(sem);save('localStorage','grade',grade);save('localStorage','semester',semester);}
   activeTopic=t;
   if(view==='game')gameRoute(g,sem);
+  else if(grade>12&&['daerah','islam','daftar-bab'].includes(view))home();
   else if(view==='daerah')regionPage();
   else if(view==='daftar-bab')chapterDirectory();
   else if(view==='islam')islamPage();

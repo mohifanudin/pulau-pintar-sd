@@ -297,9 +297,9 @@ function writeGame(key,v,session=false){save(session?'sessionStorage':'localStor
 let gameRound=null,gameMessage='',rescuing=false,raceTick;
 function gameMenu(){
   gameRound=null;gameMessage='';
-  const best=gameStorage('scores',{});main.innerHTML='<section class="game-hero">'+clay('game')+'<div><h1>Taman Game</h1><p>Pilih permainan, lalu tentukan tingkat tantanganmu.</p></div></section>'+lifeSummary()+'<div class="game-grid">'+Object.entries(tamanInfo).map(([id,[name,art,description,color]])=>{
-    const records=gameLevels.map((l,i)=>best[id+'/'+(i+1)]).filter(Number.isFinite);
-    return '<a class="game-card tone-'+color+'" href="#game/'+id+'">'+clay(art)+'<div><h2>'+name+'</h2><p>'+description+'</p><small>'+(records.length?'Rekor '+Math.max(...records)+' poin':'10 level')+'</small></div></a>';
+  main.innerHTML='<section class="game-hero">'+clay('game')+'<div><h1>Taman Game</h1><p>Pilih permainan, lalu tentukan tingkat tantanganmu.</p></div></section>'+lifeSummary()+'<div class="game-grid">'+Object.entries(tamanInfo).map(([id,[name,art,description,color]])=>{
+    const done=completedGame(id);
+    return '<a class="game-card tone-'+color+'" href="#game/'+id+'">'+clay(art)+'<div><h2>'+name+'</h2><p>'+description+'</p><small>'+(done===10?'10/10 level selesai':done+'/10 selesai · Lanjut level '+(done+1))+'</small></div></a>';
   }).join('')+'</div>';
 }
 let gateRequest=0;
@@ -315,10 +315,14 @@ async function gameRoute(id,level){
     if(!state.unlocked&&(state.pending||state.balance||state.synced||player))state=await syncWallet(user);
   }catch{failed=true;}
   if(!current())return;
-  if(state?.unlocked){openGameRoute(id,level);document.title=(main.querySelector('h1')?.textContent||'Taman Game')+' · Pulau Pintar';return;}
+  if(state?.unlocked){
+    importGameScores(user.profile);
+    try{if(navigator.onLine!==false)await syncGameProgress(user.profile);}catch{/* Play the last available level offline. */}
+    if(!current())return;
+    openGameRoute(id,level);document.title=(main.querySelector('h1')?.textContent||'Taman Game')+' · Pulau Pintar';return;}
   gameRound=null;gameMessage='';
-  const balance=state?.balance||0,mixed=topics.find(t=>t.mix&&t.grade===grade&&t.semester===semester);
-  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<section class="sheet game-setup">'+clay('game')+'<h1>Buka Taman Game</h1><p>Kumpulkan 100 bintang dari kuis kelas '+grade+'. Setelah terbuka, akses game tetap milikmu. Bintangmu tetap utuh.</p><progress class="park-progress" max="100" value="'+Math.min(100,balance)+'"></progress><p><b>'+balance+' / 100 bintang</b></p><p>'+(failed?'Saldo terbaru belum bisa diperiksa. Hubungkan internet untuk menyinkronkan bintang.':'Kurang '+Math.max(0,100-balance)+' bintang lagi.')+'</p><div class="actions">'+btn('Main kuis kelas '+grade,mixed?route('bab',mixed):'#belajar')+'<button data-recheck-park class="bigbtn light">Periksa saldo</button></div><p class="player-note"><a href="#pemain">Pulihkan pemain dari HP lama</a></p></section></div>';
+  const balance=state?.balance||0,mixed=topics.find(t=>(t.mix||grade>12)&&t.grade===grade&&t.semester===semester);
+  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<section class="sheet game-setup">'+clay('game')+'<h1>Buka Taman Game</h1><p>Kumpulkan 100 bintang dari kuis '+namaJenjang(grade)+'. Setelah terbuka, akses game tetap milikmu. Bintangmu tetap utuh.</p><progress class="park-progress" max="100" value="'+Math.min(100,balance)+'"></progress><p><b>'+balance+' / 100 bintang</b></p><p>'+(failed?'Saldo terbaru belum bisa diperiksa. Hubungkan internet untuk menyinkronkan bintang.':'Kurang '+Math.max(0,100-balance)+' bintang lagi.')+'</p><div class="actions">'+btn('Main kuis '+namaJenjang(grade),mixed?route('bab',mixed):'#belajar')+'<button data-recheck-park class="bigbtn light">Periksa saldo</button></div><p class="player-note"><a href="#pemain">Pulihkan pemain dari HP lama</a></p></section></div>';
   if(state)paintWallet(state);document.title='Buka Taman Game · Pulau Pintar';
 }
 document.addEventListener('click',e=>{if(e.target.closest('[data-recheck-park]'))render();});
@@ -327,9 +331,12 @@ function openGameRoute(id,level){
   const info=tamanInfo[id],engine=tamanEngine(id);
   if(!engine){main.innerHTML=back('#game','Taman Game')+'<p>Permainan belum selesai dimuat. Muat ulang halaman.</p>';return;}
   const l=Number(level),valid=/^(?:[1-9]|10)$/.test(String(level)),best=gameStorage('scores',{});
-  if(!valid){gameRound=null;gameMessage='';main.innerHTML='<div class="inner">'+back('#game','Taman Game')+'<section class="sheet game-setup">'+clay(info[1])+'<h1>'+info[0]+'</h1><p>'+info[2]+'</p><h2>Pilih level</h2><div class="game-levels">'+gameLevels.map((label,i)=>{
-    const k=id+'/'+(i+1);return '<a href="#game/'+k+'" data-enter-game class="level-option">'+clay(['biologi','roket','bintang'][Math.min(2,Math.floor(i/3))])+'<b>Level '+(i+1)+' · '+label+'</b><small>'+(Number.isFinite(best[k])?'Rekor '+best[k]+' poin':gameDetail(id,i+1))+'</small></a>';
-  }).join('')+'</div></section></div>';return;}
+  const done=completedGame(id),next=Math.min(10,done+1);
+  if(!valid||l>next){gameRound=null;gameMessage='';main.innerHTML='<div class="inner">'+back('#game','Taman Game')+'<section class="sheet game-setup">'+clay(info[1])+'<h1>'+info[0]+'</h1><p>'+info[2]+'</p><h2>Pilih level</h2><p>'+(l>next&&valid?'Level '+l+' masih terkunci. ':'')+(done===10?'Semua level sudah dimenangkan.':done+' dari 10 level selesai. Menangkan level '+next+' untuk melanjutkan.')+'</p>'+(done>0&&done<10?btn('Lanjut level '+next,'#game/'+id+'/'+next):'')+'<p data-progress-status role="status"></p><div class="game-levels">'+gameLevels.map((label,i)=>{
+    const k=id+'/'+(i+1);
+    if(i+1>next)return '<div class="level-option level-locked" aria-disabled="true"><b>Level '+(i+1)+' · '+label+'</b><small>Terkunci · menangkan level '+i+'</small></div>';
+    return '<a href="#game/'+k+'" data-enter-game class="level-option">'+clay(['biologi','roket','bintang'][Math.min(2,Math.floor(i/3))])+'<b>Level '+(i+1)+' · '+label+'</b><small>'+((i<done?'Menang · ':'')+(Number.isFinite(best[k])?'Rekor '+best[k]+' poin':gameDetail(id,i+1)))+'</small></a>';
+  }).join('')+'</div></section></div>';progressStatus(walletUser().profile);return;}
   const key=id+'/'+l,who=player?.key||'tamu',school=gameClass(id),slot=gameSlot(key,school);
   const active=gameRound?.key===key&&gameRound.owner===who&&(!school||gameRound.schoolGrade===school);
   if(!active){
@@ -360,16 +367,17 @@ function showGame(){
   let html='<div class="inner game-inner">'+back('#game/'+r.id,'Pilih level')+'<section class="sheet game-sheet"><div class="game-heading">'+clay(tamanInfo[r.id][1])+'<div><p class="context">Taman Game · Level '+r.l+' · '+gameLevels[r.l-1]+'</p><h1>'+name+'</h1></div></div>';
   if(r.finished){
     const win=r.finished==='win',draw=r.finished==='draw',best=gameStorage('scores',{})[r.key];
-    html+='<div class="game-finish">'+(win?confetti():'')+'<div class="prize-orbit">'+sprite(win?'cup':'planet')+'</div><h2>'+(win?'Tantangan selesai!':draw?'Permainan seri':r.id==='balap'?'Mobil menyentuh pembatas':r.id==='kata'?'Kesempatan habis':'Komputer menang')+'</h2><p>'+(r.id==='sos'?'Kamu '+r.state.scores[0]+' · Komputer '+r.state.scores[1]+'<br>':'')+(win?'Skormu <b>'+engine.score(r.state)+' poin</b>. ':'')+(Number.isFinite(best)?'Rekor di perangkat ini '+best+' poin.':'')+'</p><div class="actions"><button class="bigbtn" data-game-new>Main lagi</button>'+(r.l<gameLevels.length?btn('Ke level '+(r.l+1),'#game/'+r.id+'/'+(r.l+1),true):btn('Game lain','#game',true))+'</div></div>';
+    html+='<div class="game-finish">'+(win?confetti():'')+'<div class="prize-orbit">'+sprite(win?'cup':'planet')+'</div><h2>'+(win?'Tantangan selesai!':draw?'Permainan seri':r.id==='balap'?'Mobil menyentuh pembatas':r.id==='kata'?'Kesempatan habis':'Komputer menang')+'</h2><p>'+(r.id==='sos'?'Kamu '+r.state.scores[0]+' · Komputer '+r.state.scores[1]+'<br>':'')+(win?'Skormu <b>'+engine.score(r.state)+' poin</b>. ':'')+(Number.isFinite(best)?'Rekor di perangkat ini '+best+' poin.':'')+'</p><div class="actions"><button class="bigbtn" data-game-new>Main lagi</button>'+(win&&r.l<gameLevels.length?btn('Ke level '+(r.l+1),'#game/'+r.id+'/'+(r.l+1),true):btn('Game lain','#game',true))+'</div></div>';
   }else{
     html+=engine.view(r.state)+'<p class="game-live" role="status">'+esc(gameMessage)+'</p><details class="game-reset"><summary>Mulai ulang permainan</summary><button class="bigbtn light" data-game-new>Mulai dari awal</button></details>';
   }
+  if(r.finished==='win')html+='<p data-progress-status role="status"></p>';
   if(r.finished!=='win')html+='<div class="rescue-area">'+lifeSummary()+(r.undo?'<button data-game-rescue class="bigbtn light">Pakai 1 nyawa · kembali satu langkah</button>':'')+'<small>Bintang dari kuis dapat dipakai untuk mengulang satu langkah. <a href="#belajar">Main kuis</a></small><p role="status" data-wallet-message></p></div>';
-  main.innerHTML=html+'</section></div>';refreshWallet();
+  main.innerHTML=html+'</section></div>';refreshWallet();if(r.finished==='win')progressStatus(walletUser().profile);
   if(r.id==='balap'&&!r.finished&&r.state.running&&!r.state.manual&&!document.hidden)raceTick=setTimeout(()=>gameAction('tick'),Math.max(0,r.state.tickAt-Date.now()));
 }
 function gameAction(value){
-  if(rescuing||!location.hash.startsWith('#game/')||!gameRound||gameRound.finished)return;
+  if(rescuing||!gameRound||location.hash!=='#game/'+gameRound.key||gameRound.finished)return;
   const r=gameRound,engine=tamanEngine(r.id);
   const positions=piecePositions(),before=JSON.stringify(r.state),info=engine.act(r.state,value);
   if(JSON.stringify(r.state)!==before&&canUndo(r.id,value,before,r.state)){
@@ -377,7 +385,7 @@ function gameAction(value){
     if(r.id==='balap')r.undo.state.running=false;
   }
   gameMessage=info?.message||'';const win=engine.won(r.state),lost=engine.lost?.(r.state),draw=engine.draw?.(r.state);
-  if(win||lost||draw){r.finished=win?'win':draw?'draw':'loss';if(win){const b=gameStorage('scores',{});b[r.key]=Math.max(b[r.key]??0,engine.score(r.state));writeGame('scores',b);}play(win?'finish':'try');}
+  if(win||lost||draw){r.finished=win?'win':draw?'draw':'loss';if(win){const b=gameStorage('scores',{});b[r.key]=Math.max(b[r.key]??0,engine.score(r.state));writeGame('scores',b);recordVictory(r.id,r.l);}play(win?'finish':'try');}
   else if(r.id==='kata'&&value.startsWith('word:'))play(r.state.mistakes?'try':'good');
   else if(r.id==='balap'&&value==='drive'&&r.state.running)play('start');
   else if(r.id!=='balap'&&before!==JSON.stringify(r.state))play('tap');

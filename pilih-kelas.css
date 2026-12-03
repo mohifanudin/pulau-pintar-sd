@@ -14,3 +14,5 @@
 @media(max-width:700px){.kelas-stages{grid-template-columns:1fr}.kelas-options{grid-template-columns:repeat(3,minmax(0,1fr))}.kelas-awal{margin:.65rem 0 1.4rem}.kelas-stage{padding:.74rem .8rem}.kelas-stage-head{margin-bottom:.48rem}.kelas-awal .kelas-option{min-height:42px;line-height:1.1}.kelas-option b{display:inline;font-size:1.04rem}.kelas-hero>div{padding:1rem .55rem 1rem 1rem}.kelas-awal .kelas-hero{grid-template-columns:1.2fr 1fr}.kelas-hero>img{height:9.6rem}.kelas-hero p{font-size:.82rem;margin-top:.48rem}.kelas-hero h1{font-size:clamp(1.65rem,6.8vw,2.6rem)}}
 @media(prefers-reduced-motion:reduce){.kelas-option:hover{transform:none}}
 .kelas-pulihkan{margin:1rem 0;text-align:center;font-size:.88rem}.kelas-pulihkan a{color:#51497a;text-underline-offset:.15em}
+.kelas-lanjutan{grid-column:1/-1;--kelas-bg:#e7f4ff;--kelas-outline:#b4d7f1}
+.kelas-lanjutan .kelas-options{grid-template-columns:repeat(2,minmax(0,1fr));max-width:34rem}

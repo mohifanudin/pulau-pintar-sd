@@ -5,7 +5,7 @@ const kelasTabMemori=new Map();
 function idPilihanKelas(){return 'pulau-kelas-tab-v1-'+(player?.key||'tamu');}
 function nomorKelas(value){
   const n=Number(value);
-  return Number.isInteger(n)&&n>=1&&n<=12?n:null;
+  return Number.isInteger(n)&&n>=1&&n<=14?n:null;
 }
 function kelasAktif(){
   const id=idPilihanKelas();
@@ -27,6 +27,8 @@ function terapkanKelas(n){
   if(grade!==n){subjectSearch='';subjectFilter='Semua';chapterSubject='';bookSearch='';bookKind='Semua';}
   grade=n;
 }
+function namaJenjang(n){return n===13?'Mahasiswa':n===14?'Umum':'kelas '+n;}
+function periodeJenjang(n,term){return (n>12?'Paket ':'Semester ')+term;}
 function panelPilihanKelas(){
   const stages=[['SD','Sekolah Dasar',1,6,'buku','mint'],['SMP','Sekolah Menengah Pertama',7,9,'planet','lilac'],['SMA / SMK','Sekolah Menengah Atas atau Kejuruan',10,12,'roket','peach']];
   const cards=stages.map(([short,full,from,to,art,tone])=>{
@@ -34,7 +36,7 @@ function panelPilihanKelas(){
     const buttons=Array.from({length:to-from+1},(_,i)=>'<button type="button" class="kelas-option" data-pilih-kelas="'+(from+i)+'" aria-label="Kelas '+(from+i)+' '+full+'">Kelas <b>'+(from+i)+'</b></button>').join('');
     return '<section class="kelas-stage kelas-'+tone+'" aria-label="'+full+'"><div class="kelas-stage-head">'+image+'<h2>'+short+'</h2></div><div class="kelas-options">'+buttons+'</div></section>';
   }).join('');
-  main.innerHTML='<section class="kelas-awal"><header class="kelas-hero"><div><h1>Kamu kelas berapa?</h1><p>Pilih kelasmu untuk membuka pelajaran dan permainan.</p></div><img src="misi-angkasa.webp" width="600" height="400" alt="Maskot mint terbang bersama dua bintang."></header><div class="kelas-stages">'+cards+'</div><p class="kelas-pulihkan"><a href="#pemain">Sudah pernah bermain? Pulihkan pemain</a></p></section>';
+  main.innerHTML='<section class="kelas-awal"><header class="kelas-hero"><div><h1>Pilih jenjang belajarmu</h1><p>Kamu kelas berapa? Untuk kuliah atau belajar mandiri, pilih Mahasiswa atau Umum.</p></div><img src="misi-angkasa.webp" width="600" height="400" alt="Maskot mint terbang bersama dua bintang."></header><div class="kelas-stages">'+cards+'<section class="kelas-stage kelas-lanjutan"><div class="kelas-stage-head">'+clay('buku')+'<h2>Belajar lanjutan</h2></div><div class="kelas-options"><button class="kelas-option" data-pilih-kelas="13"><b>Mahasiswa</b></button><button class="kelas-option" data-pilih-kelas="14"><b>Umum</b></button></div></section></div><p class="kelas-pulihkan"><a href="#pemain">Sudah pernah bermain? Pulihkan pemain</a></p></section>';
   document.title='Pilih kelas · Pulau Pintar';
 }
 function wajibPilihKelas(){
@@ -49,7 +51,7 @@ function kelasSesuaiRute(view,g){
   if(!wajibPilihKelas())return false;
   const goal=['materi','bab','kuis','hasil'].includes(view)?nomorKelas(g):null;
   if(!goal||n===goal)return true;
-  main.innerHTML='<section class="kelas-mismatch sheet"><div class="kelas-mismatch-art">'+sprite('planet')+'</div><h1>Materi ini untuk kelas '+goal+'</h1><p>Kamu sedang belajar di kelas '+n+'. Pilih kelas yang ingin kamu buka.</p><div class="actions"><a class="bigbtn" href="#belajar">Tetap di kelas '+n+'</a><button type="button" class="bigbtn light" data-pilih-kelas="'+goal+'">Ganti ke kelas '+goal+'</button></div></section>';
+  main.innerHTML='<section class="kelas-mismatch sheet"><div class="kelas-mismatch-art">'+sprite('planet')+'</div><h1>Materi ini untuk '+namaJenjang(goal)+'</h1><p>Kamu sedang belajar di '+namaJenjang(n)+'. Pilih kelas yang ingin kamu buka.</p><div class="actions"><a class="bigbtn" href="#belajar">Tetap di '+namaJenjang(n)+'</a><button type="button" class="bigbtn light" data-pilih-kelas="'+goal+'">Ganti ke '+namaJenjang(goal)+'</button></div></section>';
   document.title='Pilih kelas materi · Pulau Pintar';
   return false;
 }

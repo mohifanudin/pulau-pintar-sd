@@ -96,16 +96,22 @@ test('respon catur untuk e4 memakai beberapa pembukaan legal pada tiap tingkat',
 });
 test('80 rute memuat aturan bertingkat; ronde kata tahan muat ulang dan pindah kelas termasuk migrasi sesi lawas',()=>{
   const c=vm.createContext({document:{addEventListener(){}},performance,player:null,main:{innerHTML:''},currentGrade:2,
-    storage:new Map(),clay:()=>'',back:()=>'',lifeSummary:()=>'',shuffle:a=>Array.from(a),esc:String});
+    storage:new Map(),clay:()=>'',back:()=>'',btn:()=>'',lifeSummary:()=>'',shuffle:a=>Array.from(a),esc:String});
   for(const f of ['chess/chess-engine.js','catur.js','game-kata-balap.js','taman-game.js','variasi-game.js']){
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'..',f),'utf8'),c);
   }
-  vm.runInContext(`function kelasAktif(){return currentGrade;}function gameStorage(k,d){const s=storage.get(k);return s?JSON.parse(s):d;}
+  vm.runInContext(`const victories={};
+    function completedGame(id){return victories[id]||0;} function walletUser(){return {profile:{key:'test'}};} function progressStatus(){}
+    function kelasAktif(){return currentGrade;}function gameStorage(k,d){const s=storage.get(k);return s?JSON.parse(s):d;}
     function writeGame(k,v){storage.set(k,JSON.stringify(v));} function showGame(){main.current=gameRound;}`,c);
   const ids=vm.runInContext('Object.keys(tamanInfo)',c);
   for(const id of ids){
     const details=new Set();
     for(let l=1;l<=10;l++){
+      if(l>1){
+        c.openGameRoute(id,String(l));assert.match(c.main.innerHTML,/masih terkunci/);
+        vm.runInContext('victories['+JSON.stringify(id)+']='+String(l-1),c);
+      }
       c.openGameRoute(id,String(l));const r=c.main.current;assert.equal(r.id,id);assert.equal(r.l,l);assert(r.state);
       const detail=c.gameDetail(id,l);assert(!detail.includes('undefined'));details.add(id==='catur'?detail:JSON.stringify(c.gameRule(id,l)));
     }

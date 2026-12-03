@@ -31,3 +31,4 @@
 .game-levels .level-option .clay{width:30px;height:30px;grid-row:1/3}
 .game-levels .level-option b,.game-levels .level-option small{grid-column:2;margin:0;line-height:1.25;overflow-wrap:anywhere}
 .game-levels .level-option small{font-size:.78rem}
+.game-levels .level-locked{background:#f1f0fa;border:2px dashed #b9b4ce;color:#575370;box-shadow:none;justify-content:center;cursor:default}.level-locked small{color:#625d77}

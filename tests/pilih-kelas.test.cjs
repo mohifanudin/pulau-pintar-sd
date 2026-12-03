@@ -10,7 +10,7 @@ function tab(storage=new Map()){
 }
 test('pelajaran, kuis dan alamat tak dikenal meminta pilihan, sedangkan koleksi dan pemulihan tetap terbuka',()=>{
   const c=tab();for(const view of ['belajar','materi','kuis','hasil','tidak-ada'])assert.equal(c.kelasSesuaiRute(view,4),false);
-  assert.equal((c.main.innerHTML.match(/data-pilih-kelas=/g)||[]).length,12);assert.match(c.main.innerHTML,/href="#pemain"/);
+  assert.equal((c.main.innerHTML.match(/data-pilih-kelas=/g)||[]).length,14);assert.match(c.main.innerHTML,/href="#pemain"/);
   for(const view of ['pemain','buku','koleksi'])assert.equal(c.kelasSesuaiRute(view),true);
 });
 test('kelas pulih saat tab dimuat ulang, berganti per profil, dan tujuan kuis beda kelas perlu pilihan sadar',()=>{
@@ -24,6 +24,6 @@ test('kelas pulih saat tab dimuat ulang, berganti per profil, dan tujuan kuis be
 });
 test('pemilihan kelas tetap berfungsi ketika penyimpanan tab dibatasi',()=>{
   const c=tab({get(){throw Error('storage');},set(){throw Error('storage');}});
-  assert.equal(c.catatPilihanKelas(13),null);assert.equal(c.kelasAktif(),null);
+  assert.equal(c.catatPilihanKelas(15),null);assert.equal(c.kelasAktif(),null);
   assert.equal(c.catatPilihanKelas(12),12);assert.equal(c.wajibPilihKelas(),true);
 });

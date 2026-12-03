@@ -12,7 +12,7 @@ function materialList(){
     const additions=misi.concat(recording);
     const skills=[...new Set([...t.skills,...additions.map(q=>q.skill).filter(Boolean)])];
     return {...t,skills,beforeMissions:t.questions.length,questions:t.questions.concat(additions)};
-  });
+  }).concat(globalThis.materiDewasa||[]);
 }
 function lengkapiBab(t){
   if(islamSubjects.includes(t.subject))return t;
@@ -54,8 +54,8 @@ function chapterDirectory(){
     '<p class="meta found-count" role="status">'+visible.length+' materi · '+visible.reduce((sum,t)=>sum+t.questions.length,0).toLocaleString('id-ID')+' soal · Kelas '+grade+' · Semester '+semester+'</p>'+rows+'</section></div>';
 }
 function gradeSelect(){
-  return '<label class="pick-grade">Kelas<select data-school-grade>'+[[1,6],[7,9],[10,12]].map(([start,end])=>
-    '<optgroup label="'+schoolStage(start)+'">'+Array.from({length:end-start+1},(_,i)=>{const n=start+i;return '<option value="'+n+'" '+(grade===n?'selected':'')+'>'+schoolStage(n)+' · Kelas '+n+'</option>';}).join('')+'</optgroup>').join('')+'</select></label>';
+  return '<label class="pick-grade">Jenjang<select data-school-grade>'+[[1,6],[7,9],[10,12]].map(([start,end])=>
+    '<optgroup label="'+schoolStage(start)+'">'+Array.from({length:end-start+1},(_,i)=>{const n=start+i;return '<option value="'+n+'" '+(grade===n?'selected':'')+'>'+schoolStage(n)+' · Kelas '+n+'</option>';}).join('')+'</optgroup>').join('')+'<optgroup label="Belajar lanjutan">'+[13,14].map(n=>'<option value="'+n+'" '+(grade===n?'selected':'')+'>'+namaJenjang(n)+'</option>').join('')+'</optgroup></select></label>';
 }
 const subjectArt=[
   [/matematika/i,'hitung','mint'],[/bahasa indonesia/i,'buku','pink'],[/pancasila/i,'bendera','sky'],[/arab/i,'bahasa','aqua'],[/qur|hadis/i,'quran','mint'],[/agama islam/i,'agama','lilac'],
@@ -77,7 +77,12 @@ function subjectCards(){
     return '<a class="course tone-'+tint+'" href="'+subjectHref({id})+'"><span class="course-icon" aria-hidden="true">'+clay(art)+'</span><span><b>'+esc(title)+'</b><small>'+items.length+' materi · '+count+' soal</small></span></a>';
   }).join('')+'</div>'+(rows.length?'':'<p class="empty">Belum menemukan pelajarannya? Coba kata lain atau pilih Semua.</p>');
 }
+function homeDewasa(){
+  const entries=learningTopics.filter(t=>t.grade===grade);
+  main.innerHTML='<section class="sheet"><div class="catalog-top"><div><h1>Kuis '+namaJenjang(grade)+'</h1><p>'+(grade===13?'Latih penalaran akademik dan uji kesimpulan dari sebuah kasus.':'Asah kecakapan sehari-hari melalui situasi yang dekat dengan kehidupanmu.')+'</p></div>'+gradeSelect()+'</div><div class="chapter-list">'+entries.map(t=>'<a class="chapter" href="'+route('bab',t)+'"><span class="chapter-mark">'+clay(grade===13?'sains':'buku')+'</span><div><small>Paket '+t.semester+' · '+esc(t.subject)+'</small><h2>'+esc(t.title)+'</h2><p>'+esc(t.summary)+'</p><small>'+t.questions.length+' soal · 3 level</small></div>'+icon('right')+'</a>').join('')+'</div></section>';
+}
 function home(){
+  if(grade>12){homeDewasa();return;}
   const groups=[...new Set(availableTopics().map(subjectGroup))];
   if(subjectFilter!=='Semua'&&!groups.includes(subjectFilter))subjectFilter='Semua';
   const mixed='#bab/'+grade+'/'+semester+'/kuis-campuran/1';
@@ -100,6 +105,10 @@ function libraryRows(){
     '<a class="book-row" href="'+esc(bookUrl(slug))+'" target="_blank" rel="noopener"><span class="chapter-mark">'+icon('book')+'</span><span><b>'+esc(title)+'</b><small>'+who+' · '+fmt+(track==='SMK'?' · Kejuruan':track==='Madrasah'?' · Kemenag':'')+'</small></span></a>').join('')+'</div>'+(rows.length?'':'<p>Tidak ada judul yang cocok dengan pencarian ini.</p>');
 }
 function library(){
+  if(grade>12){
+    const resources=learningTopics.filter(t=>t.grade===grade&&t.sourceUrl?.startsWith('https://'));
+    main.innerHTML='<div class="inner">'+back('#belajar','Pilihan kuis')+'<section class="sheet"><h1>Bahan belajar '+namaJenjang(grade)+'</h1>'+gradeSelect()+'<div class="book-list">'+resources.map(t=>'<a class="book-row" target="_blank" rel="noopener" href="'+esc(t.sourceUrl)+'">'+esc(t.sourceTitle||t.title)+'</a>').join('')+'</div><a class="bigbtn light" href="#belajar">Buka paket latihan</a></section></div>';return;
+  }
   const all=booksForGrade();
   const kinds=['Semua','Siswa','Guru','Audio','Interaktif','SMK','Madrasah'].filter(k=>k==='Semua'||all.some(r=>r.slice(3).includes(k)));
   if(!kinds.includes(bookKind))bookKind='Semua';
@@ -164,14 +173,14 @@ function studySource(t){
   if(t.regional)html.push('<a href="'+esc(t.districtNumber?daerahIndonesia[t.provinceNumber-1].districts[t.districtNumber-1][1]:daerahIndonesia[t.provinceNumber-1].url)+'" target="_blank" rel="noopener">Data wilayah Kemendikdasmen</a>');
   if(t.sourceUrl && /^https:\/\//.test(t.sourceUrl))html.push('<a target="_blank" rel="noopener" href="'+esc(t.sourceUrl)+'">'+esc(t.sourceTitle||'Sumber resmi')+'</a>');
   if(t.verseSourceUrl==='https://tanzil.net')html.push('<a target="_blank" rel="noopener" href="https://tanzil.net">'+esc(t.verseSourceTitle)+'</a>');
-  html.push('<a href="#buku">Perpustakaan kelas '+t.grade+'</a>');
+  html.push('<a href="#buku">Bahan belajar '+namaJenjang(t.grade)+'</a>');
   return '<p class="source-links">'+html.join(' · ')+'</p>';
 }
 document.addEventListener('change',e=>{
   if(e.target.id==='directory-subject'){chapterSubject=e.target.value;chapterDirectory();main.querySelector('#directory-subject').focus({preventScroll:true});return;}
   if(!e.target.matches('[data-school-grade]'))return;
   grade=Number(e.target.value);save('localStorage','grade',grade);subjectSearch='';subjectFilter='Semua';bookSearch='';bookKind='Semua';
-  if(location.hash==='#buku')library();else if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else if(location.hash==='#daftar-bab')chapterDirectory();else home();
+  if(location.hash==='#buku')library();else if(grade>12)home();else if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else if(location.hash==='#daftar-bab')chapterDirectory();else home();
   main.querySelector('[data-school-grade]')?.focus();
 });
 document.addEventListener('input',e=>{
@@ -192,6 +201,7 @@ function resolveTopic(k){
   return topics.find(t=>t.grade===Number(g)&&t.semester===Number(term)&&subjectId(t.subject)===sub&&t.chapter===Number(num));
 }
 function subjectBooks(name){
+  if(grade>12)return '';
   const plain=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   const n=plain(name);
   const aliases=n.includes('agama islam')?['agama islam']:n.includes('ilmu pengetahuan alam dan sosial')?['ipas']:

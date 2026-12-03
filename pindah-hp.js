@@ -12,7 +12,7 @@ function recoveryKey(code){
   }catch{return null;}
 }
 function transferPanel(){
-  return '<section class="profile-box transfer"><h2>Pindah HP</h2><p>Di HP lama, simpan kode pemainmu. Di HP baru, masukkan kode itu untuk memuat bintang, nyawa, dan akses Taman Game. Simpan kodenya bersama pendamping. Siapa pun yang memilikinya bisa memakai dompetmu.</p>'+
+  return '<section class="profile-box transfer"><h2>Pindah HP</h2><p>Di HP lama, simpan kode pemainmu. Di HP baru, masukkan kode itu untuk memuat bintang, nyawa, akses Taman Game, dan level yang sudah dimenangkan. Simpan kodenya bersama pendamping. Siapa pun yang memilikinya bisa memakai dompetmu.</p>'+
     lifeSummary(false)+'<button class="bigbtn light" data-show-code>Tampilkan kode pemain</button><div data-code-output aria-live="polite"></div>'+
     '<form id="restore-player" class="player-form"><label for="restore-key">Kode dari HP lama</label><div><input id="restore-key" name="code" type="password" placeholder="PP1.…" autocapitalize="none" autocomplete="off" spellcheck="false" required><button type="submit" class="bigbtn">Pulihkan pemain</button></div><p role="status" data-restore-status></p></form></section>';
 }
@@ -34,7 +34,8 @@ document.addEventListener('click',async e=>{
   const area=document.querySelector('[data-code-output]'),user={...walletUser(),seed:legacyStars()};button.disabled=true;
   area.textContent='Menyimpan dompet ke Turso…';
   try{
-    await syncWallet(user);
+    const saldo=await syncWallet(user);
+    if(saldo.unlocked){importGameScores(user.profile);await syncGameProgress(user.profile,true);}
     if(!area.isConnected||user.profile.key!==walletUser().profile.key)return;
     area.innerHTML='<label>Kode pemulihan pribadi<input data-private-code readonly value="'+recoveryCode(user.profile.key)+'"></label> <button class="small-action" data-copy-code>Salin kode</button>';
   }catch{if(area.isConnected)area.textContent='Kode belum tersedia. Hubungkan internet lalu coba lagi.';}
@@ -53,7 +54,10 @@ document.addEventListener('submit',async e=>{
     const user={profile:p,owner:p.key,seed:0};
     await walletStore(user,(a,c)=>{if(data.revision>=c.revision){c.balance=data.balance;c.revision=data.revision;c.unlocked=data.unlocked;}c.synced=true;c.checked=Date.now();a.balance=c.balance;});
     walletCache.delete(key);selectPlayer(p);
-    const notice=main.querySelector('[data-restore-status]');if(notice)notice.textContent='Pemain dipulihkan. Saldo '+data.balance+' bintang dan '+data.lives+' nyawa.';
+    let progressReady=true;
+    if(data.unlocked){try{await syncGameProgress(p,true);}catch{progressReady=false;}}
+    if(player?.key!==key)return;
+    const notice=main.querySelector('[data-restore-status]');if(notice)notice.textContent='Pemain dipulihkan. Saldo '+data.balance+' bintang dan '+data.lives+' nyawa.'+(data.unlocked?(progressReady?' Progres permainan sudah dipulihkan.':' Progres permainan akan dimuat saat membuka taman.'):'');
   }catch(error){if(form.isConnected)status.textContent=error.status===404?'Kode belum terdaftar. Periksa kode dari HP lama.':'Pemulihan belum berhasil. Periksa koneksi lalu coba lagi.';}
   finally{if(button.isConnected)button.disabled=false;}
 });

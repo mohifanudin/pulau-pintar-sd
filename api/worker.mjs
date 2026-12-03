@@ -2,7 +2,8 @@ const SITE_ORIGIN = 'https://mohifanudin.github.io';
 const SESSION_KEY = /^[a-f0-9]{64}$/;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const NICKNAME = /^[\p{L}\p{M}\p{N} .'’_-]{1,32}$/u;
-const TOPIC = /^(?:[1-9]|1[0-2])\/[12]\/[a-z0-9-]{1,140}\/[1-9]\d{0,3}$/;
+const TOPIC = /^(?:[1-9]|1[0-4])\/[12]\/[a-z0-9-]{1,140}\/[1-9]\d{0,3}$/;
+const games=new Set(['kata','balap','puzzle','labirin','sandi','catur','sos','tangga']);
 
 async function execSql(env, sql, values) {
   const args = values.map(value => typeof value === 'number' ?
@@ -51,6 +52,30 @@ async function cloudWallet(env,id,data,restore) {
   return [200,{ok:true,name,balance:Number(stars),lives:Number(lives),unlocked:Number(unlocked)===1,
     revision:Number(revision),spent:Number(used)===1}];
 }
+async function gameProgress(env,id,{wins=[]}){
+  if(!Array.isArray(wins)||wins.length>80||!wins.every(pair=>Array.isArray(pair)&&pair.length===2&&
+    games.has(pair[0])&&Number.isInteger(pair[1])&&pair[1]>=1&&pair[1]<=10))return [400,{ok:false}];
+  if(wins.length){
+    // A single statement advances only across an unbroken chain of reported wins.
+    await execSql(env,`WITH RECURSIVE won(game,lv) AS (
+        SELECT DISTINCT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?)
+      ), available(game,lv) AS (
+        SELECT names.game,COALESCE(p.completed,0) FROM (SELECT DISTINCT game FROM won) names
+        LEFT JOIN game_progress p ON p.player_key=? AND p.game=names.game
+        WHERE EXISTS(SELECT 1 FROM quiz_wallets WHERE player_key=? AND park_open=1)
+        UNION ALL
+        SELECT won.game,won.lv FROM won JOIN available a ON a.game=won.game AND won.lv=a.lv+1
+      )
+      INSERT INTO game_progress(player_key,game,completed)
+      SELECT ?,game,MAX(lv) FROM available GROUP BY game HAVING MAX(lv)>0
+      ON CONFLICT(player_key,game) DO UPDATE SET completed=excluded.completed
+      WHERE excluded.completed>game_progress.completed`,[JSON.stringify(wins),id,id,id]);
+  }
+  const result=await execSql(env,`SELECT park_open,(SELECT json_group_object(game,completed)
+    FROM game_progress WHERE player_key=?) FROM quiz_wallets WHERE player_key=?`,[id,id]);
+  if(!result.rows.length||Number(result.rows[0][0].value)!==1)return [403,{ok:false}];
+  return [200,{ok:true,completed:JSON.parse(result.rows[0][1].value)}];
+}
 export default {
   async fetch(req, env) {
     const origin=req.headers.get('Origin'), route=new URL(req.url).pathname;
@@ -59,7 +84,7 @@ export default {
       'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
     const reply=(status,data)=>Response.json(data,{status,headers:cors});
     if(origin!==SITE_ORIGIN)return reply(403,{ok:false});
-    if(!['/pemain','/hasil','/riwayat','/dompet','/pulih'].includes(route))return reply(404,{ok:false});
+    if(!['/pemain','/hasil','/riwayat','/dompet','/pulih','/progres'].includes(route))return reply(404,{ok:false});
     if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
     if(req.method!=='POST'||!req.headers.get('Content-Type')?.startsWith('application/json'))return reply(400,{ok:false});
     const secret=(req.headers.get('Authorization')||'').replace(/^Bearer /,'');
@@ -77,6 +102,9 @@ export default {
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret));
     const id=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
     try {
+      if(route==='/progres'){
+        const [status,body]=await gameProgress(env,id,data);return reply(status,body);
+      }
       if(route==='/dompet'||route==='/pulih'){
         const [status,body]=await cloudWallet(env,id,data,route==='/pulih');return reply(status,body);
       }
