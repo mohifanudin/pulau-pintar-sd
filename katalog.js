@@ -86,7 +86,7 @@ function home(){
   const groups=[...new Set(availableTopics().map(subjectGroup))];
   if(subjectFilter!=='Semua'&&!groups.includes(subjectFilter))subjectFilter='Semua';
   const mixed='#bab/'+grade+'/'+semester+'/kuis-campuran/1';
-  main.innerHTML='<section class="launch-hero"><div class="launch-copy"><div class="orbit-chip">'+clay('roket')+' Arena kuis</div><h1>Main kuis,<br><em>raih bintang!</em></h1><p>Pecahkan teka-teki pelajaranmu atau coba kejutan dari beberapa pelajaran sekaligus.</p><div class="launch-actions"><button class="bigbtn" data-catalog>Pilih pelajaran</button><a class="mix-btn" href="#game">'+clay('game')+' Taman Game</a></div></div><div class="launch-picture"><img src="misi-angkasa.webp" alt="Maskot Pulau Pintar meluncur bersama dua bintang dengan roket koral." fetchpriority="high"></div></section>'+
+  main.innerHTML='<section class="launch-hero"><div class="launch-copy"><div class="orbit-chip">'+clay('roket')+' Arena kuis</div><h1>Main kuis,<br><em>raih bintang!</em></h1><p>Pecahkan teka-teki pelajaranmu atau coba kejutan dari beberapa pelajaran sekaligus.</p><div class="launch-actions"><button class="bigbtn" data-catalog>Pilih pelajaran</button><a class="mix-btn" href="#bank-soal">'+clay('hitung')+' Bank soal acak</a><a class="mix-btn" href="#game">'+clay('game')+' Taman Game</a></div></div><div class="launch-picture"><img src="misi-angkasa.webp" alt="Maskot Pulau Pintar meluncur bersama dua bintang dengan roket koral." fetchpriority="high"></div></section>'+
     '<section id="pilihan-pelajaran" class="catalog-section" aria-labelledby="catalog-title"><div class="catalog-top"><div><h2 tabindex="-1" id="catalog-title">Pilih pelajaran</h2><p>'+schoolStage(grade)+' · Kelas '+grade+' · Semester '+semester+'</p></div><div class="catalog-pickers">'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+'</div></div>'+
     '<div class="catalog-tools"><div class="filter-chips">'+['Semua',...groups].map(g=>'<button type="button" data-filter="'+esc(g)+'" aria-pressed="'+(g===subjectFilter)+'">'+esc(g)+'</button>').join('')+'</div><label class="search-wrap"><span class="sr-only">Cari pelajaran</span>'+icon('search')+'<input type="search" id="filter-subject" class="search-box" placeholder="Cari pelajaran" value="'+esc(subjectSearch)+'"></label></div><div id="course-results">'+subjectCards()+'</div></section>'+
     '<section class="more-places"><h2>Jelajah lainnya</h2><div class="portal-grid">'+[[mixed,'cup','Kuis campuran'],['#daftar-bab','book','Daftar bab dan soal'],['#islam','pack','Ruang belajar Islam'],['#daerah','planet','Jelajah daerah Indonesia']].map(([url,art,name])=>'<a href="'+url+'">'+sprite(art)+name+'</a>').join('')+'</div></section>';
@@ -180,7 +180,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='directory-subject'){chapterSubject=e.target.value;chapterDirectory();main.querySelector('#directory-subject').focus({preventScroll:true});return;}
   if(!e.target.matches('[data-school-grade]'))return;
   grade=Number(e.target.value);save('localStorage','grade',grade);subjectSearch='';subjectFilter='Semua';bookSearch='';bookKind='Semua';
-  if(location.hash==='#buku')library();else if(grade>12)home();else if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else if(location.hash==='#daftar-bab')chapterDirectory();else home();
+  if(location.hash==='#bank-soal'&&grade<=12)bankLibrary();else if(location.hash==='#buku')library();else if(grade>12)home();else if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else if(location.hash==='#daftar-bab')chapterDirectory();else home();
   main.querySelector('[data-school-grade]')?.focus();
 });
 document.addEventListener('input',e=>{
@@ -197,6 +197,7 @@ document.addEventListener('click',e=>{
 
 function resolveTopic(k){
   const [g,term,sub,num]=k.split('/');
+  if(sub?.startsWith('bank-')&&typeof bankResolve==='function')return bankResolve(g,term,sub,num);
   if(sub===subjectId(regionSubject))return regionTopic(Number(g),Number(term),Number(num));
   return topics.find(t=>t.grade===Number(g)&&t.semester===Number(term)&&subjectId(t.subject)===sub&&t.chapter===Number(num));
 }

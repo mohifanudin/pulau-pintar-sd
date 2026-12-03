@@ -4,5 +4,6 @@
 api/
 hosting/
 tests/
+tools/
 **/*.cjs
 **/*.jsonc

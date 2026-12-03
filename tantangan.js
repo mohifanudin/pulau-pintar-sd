@@ -66,6 +66,8 @@ function clockText(seconds) {
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
 }
 function answerMatches(q, selected) {
+  if(q.type==='written')return false;
+  if(q.type==='fields')return Array.isArray(selected)&&selected.length===q.fields.length&&q.fields.every((f,i)=>bankFieldMatches(f,selected[i]));
   if (!selected || selected.length !== q.answer.length) return false;
   return q.type==='multi' ? q.answer.every(i=>selected.includes(i)) : q.answer.every((i,j)=>i===selected[j]);
 }
@@ -99,6 +101,7 @@ function levelRecords(t) {
   return {...all,1:oldResult};
 }
 function chapter(t,s) {
+  if(t.bank){bankChapter(t);return;}
   const scores=levelRecords(t);
   const levelButtons=levels.map((l,i)=>{
     const lv=i+1, n=roundSize(t,lv);
@@ -120,10 +123,15 @@ function questionForRound(t,position){
   return run.version===3?run.questions[position]:t.questions[run.order[position]];
 }
 function start(t, level) {
+  if(t.bank)return bankStart(t,level);
   const order=pickRound(t,level);
-  const now=Date.now(),attemptId=crypto.randomUUID();
+  const attemptId=crypto.randomUUID();
   const previous=run?.key===key(t)&&Array.isArray(run.questions)?run.questions:[];
   const questions=globalThis.soalDinamis?.prepare(t,order,level,attemptId,previous)||order.map(i=>t.questions[i]);
+  beginRound(t,level,order,questions,attemptId);
+}
+function beginRound(t,level,order,questions,attemptId){
+  const now=Date.now();
   run={version:3,key:key(t),level,order,questions,owner:player?.key||null,attemptId,
     options:questions.map(q=>{
       const variants=shuffle(q.options.map((_,i)=>i));
@@ -134,7 +142,7 @@ function start(t, level) {
   run.earnFrom=0;run.walletAttempt=run.attemptId;selectedLevel=level;persistRun();play('start');location.hash=route('kuis',t);
 }
 function validRun(t) {
-  if(!run || run.key!==key(t)) return false;
+  if(!run || run.key!==key(t)||(run.version===3&&run.owner!==(player?.key||null))) return false;
   // Old five-question sessions keep their answers and receive time on first opening after the update.
   if(!run.version && Array.isArray(run.order)&&run.order.length===5&&Array.isArray(run.options)&&Array.isArray(run.answers)&&
      run.order.every(i=>Number.isInteger(i)&&i>=0&&i<5&&Array.isArray(run.options[i]))){
@@ -154,6 +162,11 @@ function validRun(t) {
     if(!Number.isInteger(qi)||qi<0||!q||q.level!==run.level||!Array.isArray(q.options)||!Array.isArray(q.answer)||
        !Array.isArray(row)||row.length!==q.options.length||new Set(row).size!==row.length||
        !row.every(n=>Number.isInteger(n)&&n>=0&&n<q.options.length)) return false;
+    if(t.bank&&['fields','written'].includes(q.type)){
+      const a=run.answers[i],fields=q.fields;
+      if(q.type==='fields'&&(!Array.isArray(fields)||!fields.length||!fields.every(f=>typeof f.label==='string'&&(Array.isArray(f.options)?Number.isInteger(f.correct)&&f.correct>=0&&f.correct<f.options.length:Array.isArray(f.accepted)&&f.accepted.length))))return false;
+      return typeof q.prompt==='string'&&typeof q.model==='string'&&typeof q.why==='string'&&(!a||(Array.isArray(a)&&a.length===(q.type==='written'?1:fields.length)&&a.every(x=>typeof x==='string'&&x.trim())));
+    }
     if(run.version===3&&(!['single','multi','order'].includes(q.type)||typeof q.prompt!=='string'||typeof q.why!=='string'||
        !q.options.every(o=>typeof o==='string')||!q.answer.length||!q.answer.every(n=>row.includes(n))||
        new Set(q.answer).size!==q.answer.length||(q.type==='single'&&q.answer.length!==1)||
@@ -164,7 +177,8 @@ function validRun(t) {
 }
 function performanceFor(t){
   const earned=run.answers.reduce((sum,a,i)=>sum+Number(answerMatches(questionForRound(t,i),a)),0);
-  return {earned,total:run.order.length,points:Math.round(100*earned/run.order.length)};
+  const total=t.bank?run.questions.filter(q=>q.type!=='written').length:run.order.length;
+  return {earned,total,points:total?Math.round(100*earned/total):0};
 }
 function endRun(t,timedOut) {
   if(run.done) return;
@@ -190,6 +204,7 @@ function advanceClock(t) {
   return true;
 }
 function responseText(q, selected){
+  if(['fields','written'].includes(q.type))return bankFieldValues(q,selected);
   return selected?.length ? selected.map(i=>q.options[i]).join(q.type==='order'?' → ':' dan ') : 'Belum dijawab';
 }
 function currentStreak(t){
@@ -199,6 +214,7 @@ function currentStreak(t){
 }
 function answerPanel(t){
   const q=questionForRound(t,run.index), response=run.answers[run.index];
+  if(q.type==='fields'||q.type==='written')return bankResponse(t,q);
   const selection=response || run.draft, correct=answerMatches(q,response);
   const limit=q.answer.length;
   const instructions={single:'Pilih satu jawaban.',multi:'Pilih '+limit+' jawaban, lalu kirim.',order:'Ketuk potongan sesuai urutan. Ketuk lagi untuk melepasnya.'};
@@ -206,7 +222,7 @@ function answerPanel(t){
     const pos=selection.indexOf(n), selected=pos!==-1;
     const good=response&&(q.type==='order'?selected&&q.answer[pos]===n:q.answer.includes(n));
     const state=response?(good?'good':selected?'miss':''):(selected?'picked':'');
-    const marker=q.type==='order'?(selected?String(pos+1):'·'):q.type==='multi'?(selected?'✓':'□'):String.fromCharCode(65+i);
+    const marker=q.type==='order'?(selected?String(pos+1):'·'):q.type==='multi'&&!t.bank?(selected?'✓':'□'):String.fromCharCode(65+(t.bank?n:i));
     return '<button type="button" data-choice="'+n+'" class="answer '+state+'" aria-pressed="'+selected+'" '+(response?'disabled':'')+'><span class="letter" aria-hidden="true">'+marker+'</span>'+
       (q.type==='order'&&selected?'<span class="sr-only">Urutan '+(pos+1)+'. </span>':'')+'<span class="answer-text">'+quizText(q.options[n])+'</span>'+(good?icon('check'):state==='miss'?icon('cross'):'')+'</button>';
   }).join('');
@@ -226,7 +242,7 @@ function questionHeading(prompt){
 }
 function quiz(t) {
   const q=questionForRound(t,run.index), n=run.order.length;
-  main.innerHTML='<div class="inner">'+back(route('bab',t),'Kembali ke materi')+'<section class="sheet quiz-sheet"><div class="quiz-head"><p class="context">'+context(t)+'</p><div class="quiz-badges"><span class="chip">'+icon('star')+' '+performanceFor(t).points+' poin</span><span class="timer">'+clay('waktu')+' Sisa waktu <b role="timer" data-clock></b></span></div></div>'+
+  main.innerHTML='<div class="inner">'+back(route('bab',t),'Kembali ke materi')+'<section class="sheet quiz-sheet'+(t.bank?' bank-question':'')+'"><div class="quiz-head"><p class="context">'+context(t)+'</p><div class="quiz-badges"><span class="chip">'+icon('star')+' '+performanceFor(t).points+' poin</span><span class="timer">'+clay('waktu')+' Sisa waktu <b role="timer" data-clock></b></span></div></div>'+
     '<p class="time-note" aria-live="polite" data-time-note></p><div class="scoreline"><span>Soal '+(run.index+1)+' dari '+n+'</span><span class="meta">Level '+run.level+' · '+levels[run.level-1].name+'</span></div><div class="track"><span style="width:'+(100*(run.index+1)/n)+'%"></span></div>'+
     (run.answers[run.index]&&q.skill&&!islamSubjects.includes(t.subject)?'<p class="skill-name">'+esc(q.skill)+'</p>':'')+stimulus(q)+'<h1 class="question">'+questionHeading(q.prompt)+'</h1><div id="response-panel">'+answerPanel(t)+'</div></section></div>';
   clearInterval(tickHandle);
@@ -235,13 +251,15 @@ function quiz(t) {
 function submit(t,selected){
   if(!advanceClock(t)||run.answers[run.index]) return;
   const q=questionForRound(t,run.index);
-  if(selected.length!==q.answer.length) return;
+  if(q.type==='fields'||q.type==='written'){
+    if(selected.length!==(q.type==='written'?1:q.fields.length)||!Array.from(selected).every(v=>typeof v==='string'&&v.trim()))return;
+  }else if(selected.length!==q.answer.length)return;
   if(!run.walletAttempt){run.walletAttempt=run.attemptId||crypto.randomUUID();run.earnFrom=run.answers.length;}
   run.answers.push([...selected]);run.draft=[];
   if(run.answers.length===run.order.length){run.lastAnsweredAt=Date.now();clearInterval(tickHandle);}
   creditAnswers(t);
   const streak=currentStreak(t);
-  persistRun();play(streak && streak%3===0?'streak':streak?'good':'try');quiz(t);
+  persistRun();play(q.type==='written'?'tap':streak && streak%3===0?'streak':streak?'good':'try');quiz(t);
   main.querySelector('[data-next]')?.focus({preventScroll:true});
 }
 function choose(t,value){
@@ -264,12 +282,14 @@ function next(t) {
 function result(t,s){
   const score=performanceFor(t);
   queueScore(t,score);
-  const {earned,total,points}=score,missing=total-run.answers.length;
+  const {earned,total,points}=score,missing=run.order.length-run.answers.length;
+  const written=t.bank?run.answers.filter((_,i)=>run.questions[i].type==='written').length:0;
   const seconds=Math.max(0,Math.ceil(((run.finished||run.deadline)-run.started)/1000));
-  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet result">'+confetti()+'<div class="prize-orbit" aria-hidden="true">'+clay('bintang','satellite a')+sprite('cup')+clay('pesta','satellite b')+'</div><p class="context">'+context(t)+'</p><h1>'+(run.timedOut?'Waktu habis!':'Kuis selesai!')+'</h1><p>'+quizText(t.title)+' · Level '+run.level+' '+levels[run.level-1].name+'</p><div class="points">'+points+' <small style="font-size:1.1rem">/ 100 poin</small></div><p class="result-star">★ '+earned+' bintang</p><p>'+earned+' dari '+total+' soal benar · Waktu '+clockText(seconds)+'</p>'+(missing?'<p>'+missing+' soal belum dijawab. Yuk, pelajari pembahasannya!</p>':'')+
+  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet result">'+confetti()+'<div class="prize-orbit" aria-hidden="true">'+clay('bintang','satellite a')+sprite('cup')+clay('pesta','satellite b')+'</div><p class="context">'+context(t)+'</p><h1>'+(run.timedOut?'Waktu habis!':'Kuis selesai!')+'</h1><p>'+quizText(t.title)+' · Level '+run.level+' '+levels[run.level-1].name+'</p><div class="points">'+points+' <small style="font-size:1.1rem">/ 100 poin</small></div><p class="result-star">★ '+earned+' bintang</p><p>'+earned+' dari '+total+(t.bank?' soal otomatis benar':' soal benar')+(written?' · '+written+' jawaban terbuka untuk dibahas':'')+' · Waktu '+clockText(seconds)+'</p>'+(missing?'<p>'+missing+' soal belum dijawab. Yuk, pelajari pembahasannya!</p>':'')+
     lifeSummary()+'<p class="player-note">'+(player?esc(player.name)+' · '+statusHtml():'Mode tamu · hasil di perangkat ini.')+'</p><div class="actions"><button class="bigbtn" data-start="'+run.level+'">Main lagi</button><a class="bigbtn light" href="'+route('bab',t)+'" data-go-level="'+Math.min(3,run.level+1)+'">'+(run.level<3?'Coba level '+(run.level+1):'Pilih level')+'</a>'+btn('Taman Game','#game',true)+btn('Materi lain',subjectHref(s),true)+'</div></section>'+
-    '<details class="sheet review"><summary>Lihat pembahasan '+total+' soal</summary><ol>'+run.order.map((qi,i)=>{
+    '<details class="sheet review"><summary>Lihat pembahasan '+run.order.length+' soal</summary><ol>'+run.order.map((qi,i)=>{
       const q=questionForRound(t,i), a=run.answers[i];
+      if(q.type==='fields'||q.type==='written')return '<li class="bank-lines"><b>'+quizText(q.prompt)+'</b><p>Jawabanmu: '+quizText(responseText(q,a))+'</p><p>'+(q.type==='written'?'Contoh jawaban':'Kunci jawaban')+': '+quizText(q.type==='written'?q.model:bankFieldKey(q))+'</p><small>'+quizText(q.why)+'</small></li>';
       return '<li><b>'+quizText(q.prompt)+'</b>'+stimulus(q)+'<p>Jawabanmu: '+quizText(responseText(q,a))+'</p>'+(!answerMatches(q,a)?'<p>Jawaban benar: '+quizText(responseText(q,q.answer))+'</p>':'')+'<small>'+quizText(q.why)+'</small></li>';
     }).join('')+'</ol></details></div>';
 }
