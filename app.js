@@ -45,21 +45,29 @@ let selectedLevel=1;
 let tickHandle;
 let bookmarks=read('localStorage','level-records',{});
 if(!bookmarks || typeof bookmarks!=='object' || Array.isArray(bookmarks)) bookmarks={};
-const efekPenutur={"start": ["irama/start-ayo.mp3"], "finish": ["irama/finish-selamat.mp3", "irama/finish-luar-biasa.mp3"], "good": ["irama/good-hebat.mp3"], "try": ["irama/try-ayo.mp3"], "streak": ["irama/streak-luar-biasa.mp3"]};
-const effectFiles={tap:'ketuk',start:'mulai',good:'betul',streak:'rentetan',try:'coba',finish:'akhir',clock:'waktu'};
-let activeEffect, voicedTurns=0;
+const effectFiles={tap:'ketuk',start:'bismillah',good:'alhamdulillah',streak:'maa-syaa-allah',try:'coba',finish:'alhamdulillah',clock:'waktu'};
+const spokenEffects=new Set(['start','good','streak','finish']);
+let activeEffect,queuedSpeech;
 function quietEffect(){
+  queuedSpeech=null;
   if(activeEffect){activeEffect.pause();activeEffect=null;}
 }
 function play(kind){
   if(!soundOn||!effectFiles[kind])return;
+  if(activeEffect?.dataset.speech==='true'&&!activeEffect.paused&&!activeEffect.ended){
+    if(spokenEffects.has(kind))queuedSpeech=kind;
+    return;
+  }
   try{
     const clip=new Audio();
     if(!clip.canPlayType('audio/mpeg'))return;
     quietEffect();
-    const variants=kind==='good'&&voicedTurns%3!==0?null:efekPenutur[kind];
-    voicedTurns++;
-    clip.src=variants?.length?variants[(voicedTurns-1)%variants.length]:'irama/'+effectFiles[kind]+'.mp3';
+    clip.dataset.speech=String(spokenEffects.has(kind));
+    clip.onended=()=>{
+      if(activeEffect!==clip||!queuedSpeech)return;
+      const next=queuedSpeech;queuedSpeech=null;play(next);
+    };
+    clip.src='irama/'+effectFiles[kind]+'.mp3';
     clip.volume=kind==='clock'?.48:.8;
     activeEffect=clip;
     clip.play()?.catch(()=>{});
