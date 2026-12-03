@@ -95,7 +95,7 @@ function switcher(type,values,current,label) {
 function chapters(s){
   const list=topics.filter(t=>t.grade===grade&&t.semester===semester&&t.subject===s.title);
   main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<p class="context">'+namaJenjang(grade)+' · '+periodeJenjang(grade,semester)+'</p><h1 class="view-title">'+s.title+'</h1><p class="intro">Pilih materi, lalu tentukan level tantanganmu. '+(grade<=12?'Urutan semester dapat disesuaikan oleh sekolah.':'')+'</p>'+'<div class="chapter-list">'+list.map(t=>
-    '<a class="chapter" href="'+route('bab',t)+'"><span class="chapter-mark">'+icon('book')+'</span><div><span class="meta">'+(t.bookChapter?'Bab '+t.bookChapter:'Materi '+t.chapter)+'</span><h2>'+quizText(t.title)+'</h2></div><span class="tail">'+icon('right')+'</span></a>'
+    '<a class="chapter" href="'+route('bab',t)+'"><span class="chapter-mark">'+icon('book')+'</span><div>'+(t.bookChapter?'<span class="meta">Bab '+t.bookChapter+'</span>':'')+'<h2>'+quizText(t.title)+'</h2></div><span class="tail">'+icon('right')+'</span></a>'
   ).join('')+'</div></div>';
 }
 function shuffle(values){

@@ -50,7 +50,7 @@ function chapterDirectory(){
   }).join('');
   main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<section class="sheet"><h1>Daftar bab dan soal</h1><div class="library-controls">'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+'</div>'+
     '<label class="pick-grade">Pelajaran<select id="directory-subject"><option value="">Semua pelajaran</option>'+names.map(name=>'<option '+(chapterSubject===name?'selected ':'')+'value="'+esc(name)+'">'+esc(name)+'</option>').join('')+'</select></label>'+
-    '<p class="meta found-count" role="status">'+visible.length+' materi · Kelas '+grade+' · Semester '+semester+'</p>'+rows+'</section></div>';
+    '<p class="meta">Kelas '+grade+' · Semester '+semester+'</p>'+rows+'</section></div>';
 }
 function gradeSelect(){
   return '<label class="pick-grade">Jenjang<select data-school-grade>'+[[1,6],[7,9],[10,12]].map(([start,end])=>
@@ -71,9 +71,9 @@ function subjectCards(){
     byTitle.get(t.subject).push(t);
   }
   const rows=[...byTitle].filter(([name,items])=>(subjectFilter==='Semua'||subjectGroup(items[0])===subjectFilter)&&name.toLocaleLowerCase('id').includes(subjectSearch.toLocaleLowerCase('id').trim()));
-  return '<p class="sr-only" role="status">'+rows.length+' pelajaran ditemukan</p><div class="course-grid">'+rows.map(([title,items])=>{
+  return '<p class="sr-only" role="status">'+rows.length+' pelajaran ditemukan</p><div class="course-grid">'+rows.map(([title])=>{
     const id=subjectId(title),[art,tint]=artFor(title);
-    return '<a class="course tone-'+tint+'" href="'+subjectHref({id})+'"><span class="course-icon" aria-hidden="true">'+clay(art)+'</span><span><b>'+esc(title)+'</b><small>'+items.length+' materi</small></span></a>';
+    return '<a class="course tone-'+tint+'" href="'+subjectHref({id})+'"><span class="course-icon" aria-hidden="true">'+clay(art)+'</span><span><b>'+esc(title)+'</b></span></a>';
   }).join('')+'</div>'+(rows.length?'':'<p class="empty">Belum menemukan pelajarannya? Coba kata lain atau pilih Semua.</p>');
 }
 function homeDewasa(){
@@ -180,6 +180,6 @@ function resolveTopic(k){
 }
 function readingNotes(t){
   if(!t.submaterials?.length)return '';
-  return '<details class="skill-list reading-notes"><summary>Baca penjelasan per submateri ('+t.submaterials.length+')</summary>'+t.submaterials.map(m=>
+  return '<details class="skill-list reading-notes"><summary>Baca penjelasan per submateri</summary>'+t.submaterials.map(m=>
     '<article><h3>'+quizText(m.title)+'</h3><p>'+quizText(m.summary)+'</p>'+(nonBookSource(m)?'<a href="'+esc(m.sourceUrl)+'" target="_blank" rel="noopener">'+esc(m.sourceTitle||'Sumber materi')+'</a>':'')+'</article>').join('')+'</details>';
 }

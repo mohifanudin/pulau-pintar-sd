@@ -110,11 +110,11 @@ function chapter(t,s) {
   const n=roundSize(t,selectedLevel);
   const resume=validRun(t)&&!run.done&&run.level===selectedLevel;
   const resumeLink=resume?btn(Date.now()>=run.deadline&&!run.lastAnsweredAt?'Lihat hasil kuis sebelumnya':'Lanjutkan kuis',route('kuis',t)):'';
-  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet"><p class="context">'+context(t)+'</p><h1>'+quizText(t.title)+'</h1><p class="meta">'+(t.bookChapter?'Bab '+t.bookChapter:'Materi '+t.chapter)+'</p>'+
+  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet"><p class="context">'+context(t)+'</p><h1>'+quizText(t.title)+'</h1>'+(t.bookChapter?'<p class="meta">Bab '+t.bookChapter+'</p>':'')+
   '<h2 class="choose-title">Pilih level tantangan</h2><div class="level-grid">'+levelButtons+'</div>'+
   '<p class="round-info">'+(t.uploads?.length&&!t.uploadOnly?'Soal materi dan pengayaan diacak dalam satu ronde. ':'')+'Waktu bermain <b>'+roundMinutes(selectedLevel,n)+' menit</b>. Waktu mulai saat kamu menekan Mulai. Jika waktu habis, jawaban yang sudah dikirim tetap dihitung.</p>'+
   '<div class="actions">'+resumeLink+'<button type="button" data-start="'+selectedLevel+'" class="bigbtn '+(resume?'light':'')+'">'+(resume?'Mulai ulang':'Mulai kuis')+' · '+levels[selectedLevel-1].name+'</button></div>'+
-  '<p class="player-note">'+(player?'Pemain <b>'+esc(player.name)+'</b>.':'Mode tamu. <a href="#pemain" data-player-return>Isi nama pemain</a> untuk menyimpan hasil ke Turso.')+'</p><details class="mission-notes"><summary>Pelajari materi dan sumber</summary><div class="summary"><b>Ringkasan bab</b><p>'+quizText(t.summary)+'</p></div>'+readingNotes(t)+'<details class="skill-list"><summary>Materi yang dilatih ('+t.skills.length+')</summary><ul>'+t.skills.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>'+studySource(t)+'</details>'+practiceView(t)+'</section></div>';
+  '<p class="player-note">'+(player?'Pemain <b>'+esc(player.name)+'</b>.':'Mode tamu. <a href="#pemain" data-player-return>Isi nama pemain</a> untuk menyimpan hasil ke Turso.')+'</p><details class="mission-notes"><summary>Pelajari materi dan sumber</summary><div class="summary"><b>Ringkasan bab</b><p>'+quizText(t.summary)+'</p></div>'+readingNotes(t)+'<details class="skill-list"><summary>Materi yang dilatih</summary><ul>'+t.skills.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>'+studySource(t)+'</details>'+practiceView(t)+'</section></div>';
 }
 
 function persistRun(){save('sessionStorage','run',run);}
