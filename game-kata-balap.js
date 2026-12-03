@@ -41,8 +41,9 @@ const wordCards=[
 ['abstraksi','Aku membantu model tetap berguna meski detail asli sangat banyak.','Aku memilih hal penting untuk tujuan tertentu.','Peta jalur kereta adalah contoh penyederhanaan ini.']
 ]];
 const wordGame={
-  start(l){
-    const t=gameRule('kata',l),ids=wordCards[t.bank].map((_,i)=>i);
+  start(l,stage=1){
+    const t=gameRule('kata',l);t.length+=stage-1;
+    const ids=wordCards[t.bank].map((_,i)=>i);
     const grade=typeof kelasAktif==='function'?kelasAktif():null;
     const cards=typeof kataRondeKelas==='function'?kataRondeKelas(grade,t):null;
     const deck=cards?cards.map((_,i)=>i):typeof ambilMisi==='function'?ambilMisi('kata-bank-'+t.bank,ids,t.length):shuffle(ids).slice(0,t.length);
@@ -76,8 +77,9 @@ function raceTrack(l,len){
   return rows;
 }
 const raceGame={
-  start(l){
-    const {length:len,delay}=gameRule('balap',l),track=typeof jenisLintasan==='function'?jenisLintasan(l,len+5):null;
+  start(l,stage=1){
+    const rule=gameRule('balap',l),len=rule.length+(l-1)*10+stage-1,delay=rule.delay-4*(stage-1);
+    const track=typeof jenisLintasan==='function'?jenisLintasan(l,len+5):null;
     return {len,delay,level:l,kind:track?.jenis,road:track?.rows||raceTrack(l,len+5),lane:1,distance:0,coins:0,running:false,crash:false,manual:false};
   },
   act(s,a){

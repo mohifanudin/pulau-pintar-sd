@@ -46,3 +46,25 @@ test('Semua paket memiliki rute yang unik dan setiap format dapat dimainkan',()=
   }
   assert.equal(routes.size,219);assert.equal(types.size,10);
 });
+test('Setiap paket unggahan masuk kedua semester dalam katalog pelajaran dan bab biasa',()=>{
+  const ctx=browser(),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  ctx.localRead=(_,v)=>v;
+  for(const [,f] of html.matchAll(/<script defer src="([^"?]+)(?:\?[^"]*)?"><\/script>/g)){
+    if(!['app.js','pemain.js','bank-soal.js','bank-format.js','bank-manifest.js'].includes(f))vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx);
+  }
+  const topics=vm.runInContext('const base=materialList();integrateUploads(base.concat(makeMixed(base)))',ctx);
+  for(const sem of [1,2]){
+    const rows=topics.filter(t=>t.semester===sem&&!t.mix);
+    assert.equal(new Set(rows.flatMap(t=>Array.from(t.uploads||[],p=>p.url))).size,219);
+    assert.equal(ctx.subjectQuestionCount(rows.filter(t=>t.grade===1&&t.subject==='Matematika')),1048);
+    for(const t of rows)assert(t.uploads?.every(p=>p.grade===t.grade)??true);
+  }
+  for(const t of topics.filter(t=>t.uploads?.length)){
+    for(const lv of [1,2,3]){
+      const qs=t.uploadOnly?[]:Array.from(ctx.pickRound(t,lv),i=>t.questions[i]);
+      const groups=ctx.planImported(t,qs),slots=Array.from(groups.values()).flat();
+      assert(slots.length>0);assert.equal(new Set(slots).size,slots.length);
+      if(!t.uploadOnly){assert(slots.length<qs.length);assert(!slots.includes(0));}
+    }
+  }
+});

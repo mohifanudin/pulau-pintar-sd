@@ -51,7 +51,7 @@ function chapterDirectory(){
   }).join('');
   main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<section class="sheet"><h1>Daftar bab dan soal</h1><div class="library-controls">'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+'</div>'+
     '<label class="pick-grade">Pelajaran<select id="directory-subject"><option value="">Semua pelajaran</option>'+names.map(name=>'<option '+(chapterSubject===name?'selected ':'')+'value="'+esc(name)+'">'+esc(name)+'</option>').join('')+'</select></label>'+
-    '<p class="meta found-count" role="status">'+visible.length+' materi · '+visible.reduce((sum,t)=>sum+t.questions.length,0).toLocaleString('id-ID')+' soal · Kelas '+grade+' · Semester '+semester+'</p>'+rows+'</section></div>';
+    '<p class="meta found-count" role="status">'+visible.length+' materi · '+subjectQuestionCount(visible).toLocaleString('id-ID')+' soal · Kelas '+grade+' · Semester '+semester+'</p>'+rows+'</section></div>';
 }
 function gradeSelect(){
   return '<label class="pick-grade">Jenjang<select data-school-grade>'+[[1,6],[7,9],[10,12]].map(([start,end])=>
@@ -73,7 +73,7 @@ function subjectCards(){
   }
   const rows=[...byTitle].filter(([name,items])=>(subjectFilter==='Semua'||subjectGroup(items[0])===subjectFilter)&&name.toLocaleLowerCase('id').includes(subjectSearch.toLocaleLowerCase('id').trim()));
   return '<p class="sr-only" role="status">'+rows.length+' pelajaran ditemukan</p><div class="course-grid">'+rows.map(([title,items])=>{
-    const id=subjectId(title),count=items.reduce((a,t)=>a+t.questions.length,0),[art,tint]=artFor(title);
+    const id=subjectId(title),count=subjectQuestionCount(items).toLocaleString('id-ID'),[art,tint]=artFor(title);
     return '<a class="course tone-'+tint+'" href="'+subjectHref({id})+'"><span class="course-icon" aria-hidden="true">'+clay(art)+'</span><span><b>'+esc(title)+'</b><small>'+items.length+' materi · '+count+' soal</small></span></a>';
   }).join('')+'</div>'+(rows.length?'':'<p class="empty">Belum menemukan pelajarannya? Coba kata lain atau pilih Semua.</p>');
 }
@@ -86,7 +86,7 @@ function home(){
   const groups=[...new Set(availableTopics().map(subjectGroup))];
   if(subjectFilter!=='Semua'&&!groups.includes(subjectFilter))subjectFilter='Semua';
   const mixed='#bab/'+grade+'/'+semester+'/kuis-campuran/1';
-  main.innerHTML='<section class="launch-hero"><div class="launch-copy"><div class="orbit-chip">'+clay('roket')+' Arena kuis</div><h1>Main kuis,<br><em>raih bintang!</em></h1><p>Pecahkan teka-teki pelajaranmu atau coba kejutan dari beberapa pelajaran sekaligus.</p><div class="launch-actions"><button class="bigbtn" data-catalog>Pilih pelajaran</button><a class="mix-btn" href="#bank-soal">'+clay('hitung')+' Bank soal acak</a><a class="mix-btn" href="#game">'+clay('game')+' Taman Game</a></div></div><div class="launch-picture"><img src="misi-angkasa.webp" alt="Maskot Pulau Pintar meluncur bersama dua bintang dengan roket koral." fetchpriority="high"></div></section>'+
+  main.innerHTML='<section class="launch-hero"><div class="launch-copy"><div class="orbit-chip">'+clay('roket')+' Arena kuis</div><h1>Main kuis,<br><em>raih bintang!</em></h1><p>Pecahkan teka-teki pelajaranmu atau coba kejutan dari beberapa pelajaran sekaligus.</p><div class="launch-actions"><button class="bigbtn" data-catalog>Pilih pelajaran</button><a class="mix-btn" href="#game">'+clay('game')+' Taman Game</a></div></div><div class="launch-picture"><img src="misi-angkasa.webp" alt="Maskot Pulau Pintar meluncur bersama dua bintang dengan roket koral." fetchpriority="high"></div></section>'+
     '<section id="pilihan-pelajaran" class="catalog-section" aria-labelledby="catalog-title"><div class="catalog-top"><div><h2 tabindex="-1" id="catalog-title">Pilih pelajaran</h2><p>'+schoolStage(grade)+' · Kelas '+grade+' · Semester '+semester+'</p></div><div class="catalog-pickers">'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+'</div></div>'+
     '<div class="catalog-tools"><div class="filter-chips">'+['Semua',...groups].map(g=>'<button type="button" data-filter="'+esc(g)+'" aria-pressed="'+(g===subjectFilter)+'">'+esc(g)+'</button>').join('')+'</div><label class="search-wrap"><span class="sr-only">Cari pelajaran</span>'+icon('search')+'<input type="search" id="filter-subject" class="search-box" placeholder="Cari pelajaran" value="'+esc(subjectSearch)+'"></label></div><div id="course-results">'+subjectCards()+'</div></section>'+
     '<section class="more-places"><h2>Jelajah lainnya</h2><div class="portal-grid">'+[[mixed,'cup','Kuis campuran'],['#daftar-bab','book','Daftar bab dan soal'],['#islam','pack','Ruang belajar Islam'],['#daerah','planet','Jelajah daerah Indonesia']].map(([url,art,name])=>'<a href="'+url+'">'+sprite(art)+name+'</a>').join('')+'</div></section>';
@@ -166,7 +166,7 @@ function pickRound(t,level){
   }
   return globalThis.soalDinamis?.ensureMathSlots(t,mixed,pool)||mixed;
 }
-function roundSize(t,lv){const size=indicesAtLevel(t,lv).length;return t.mix?Math.min(15,size):size;}
+function roundSize(t,lv){if(t.uploadOnly)return bankRoundCount;const size=indicesAtLevel(t,lv).length;return t.mix?Math.min(15,size):size;}
 function studySource(t){
   if(t.mix)return '<a class="study-link" href="#buku">Buka buku resmi kelas '+t.grade+'</a>';
   const html=[];
@@ -180,7 +180,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='directory-subject'){chapterSubject=e.target.value;chapterDirectory();main.querySelector('#directory-subject').focus({preventScroll:true});return;}
   if(!e.target.matches('[data-school-grade]'))return;
   grade=Number(e.target.value);save('localStorage','grade',grade);subjectSearch='';subjectFilter='Semua';bookSearch='';bookKind='Semua';
-  if(location.hash==='#bank-soal'&&grade<=12)bankLibrary();else if(location.hash==='#buku')library();else if(grade>12)home();else if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else if(location.hash==='#daftar-bab')chapterDirectory();else home();
+  if(location.hash==='#buku')library();else if(grade>12)home();else if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else if(location.hash==='#daftar-bab')chapterDirectory();else home();
   main.querySelector('[data-school-grade]')?.focus();
 });
 document.addEventListener('input',e=>{

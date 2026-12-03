@@ -42,6 +42,15 @@ test('Turso menjaga ambang 100, konversi 25, pemulihan, dan kuitansi transaksi',
     assert.deepEqual((await post('progres',{}))[1].completed,{kata:10,puzzle:1});
     assert.equal((await post('progres',{wins:[['puzzle',11]]}))[0],400);
     assert.equal((await post('progres',{},'2'.repeat(64)))[0],403);
+    assert.equal((await post('progres',{stages:[['sos',2],['puzzle',12]]}))[1].stages.puzzle,10);
+    await post('progres',{stages:[['puzzle',12],['puzzle',11],['sos',1]]});
+    let stageState=(await post('progres',{}))[1];assert.equal(stageState.stages.puzzle,12);assert.equal(stageState.completed.puzzle,1);
+    assert.equal(stageState.stages.sos,1);assert.equal(stageState.completed.sos,0);
+    for(let offset=13;offset<=100;offset+=30){
+      await post('progres',{stages:Array.from({length:Math.min(30,101-offset)},(_,i)=>['puzzle',offset+i])});
+    }
+    stageState=(await post('progres',{}))[1];assert.equal(stageState.stages.puzzle,100);assert.equal(stageState.completed.puzzle,10);
+    assert.equal((await post('progres',{stages:[['puzzle',101]]}))[0],400);
     const rev=w.revision;w=(await post('dompet',{seed:50,awards:[[id,70],[id,100]]}))[1];assert.equal(w.revision,rev);
     await Promise.all([post('dompet',{rescue:debit}),post('dompet',{rescue:debit})]);
     w=(await post('pulih',{}))[1];assert.deepEqual([w.balance,w.lives,w.unlocked,w.name],[75,3,true,'Anak Uji']);

@@ -12,10 +12,10 @@
   const escapeText = text => String(text).replace(/[&<>"']/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const now = () => globalThis.performance?.now() ?? Date.now();
 
-  function start(level=1) {
+  function start(level=1,stage=1) {
     const named = {mudah:1,pemula:1,easy:1,sedang:5,menengah:5,medium:5,sulit:10,mahir:10,hard:10};
     const difficulty = Math.min(10,Math.max(1,Math.round(Number(level) || named[String(level).toLowerCase()] || 1)));
-    return {level:difficulty,initialFen:startPosition,fen:startPosition,plies:[],selected:null,hint:null,promotion:null,focus:'e2',outcome:null,reason:'',notice:''};
+    return {level:difficulty,stage,initialFen:startPosition,fen:startPosition,plies:[],selected:null,hint:null,promotion:null,focus:'e2',outcome:null,reason:'',notice:''};
   }
 
   function gameFor(state) {
@@ -73,21 +73,23 @@
     return value;
   }
 
-  function choose(game,level) {
+  function choose(game,level,stage=1) {
     const moves=game.moves({verbose:true});
     if (!moves.length) return null;
     const mate=moves.find(m=>m.san.endsWith('#'));
     if (mate) return mate;
     const sign=game.turn()==='w'?1:-1;
-    const noise=[28,23,17,12,9,6,5,4,3,2][level-1];
+    const fraction=(stage-1)/10,noiseLevels=[28,23,17,12,9,6,5,4,3,2,.5];
+    const noise=noiseLevels[level-1]*(1-fraction)+noiseLevels[level]*fraction;
     const ranked=moves.map(m=>({m,score:sign*evaluate(m.after)+(m.san.endsWith('+')?5:0)+Math.random()*noise})).sort((a,b)=>b.score-a.score);
     if(level<=4){
-      if(Math.random()<[.58,.38,.20,.06][level-1])return moves[Math.floor(Math.random()*moves.length)];
+      const chance=[.58,.38,.20,.06,0];
+      if(Math.random()<chance[level-1]*(1-fraction)+chance[level]*fraction)return moves[Math.floor(Math.random()*moves.length)];
       const count=Math.min([5,4,3,2][level-1],ranked.length);
       return ranked[Math.floor(Math.random()*count)].m;
     }
-    const width=[3,5,7,9,12,16][level-5];
-    const deadline=now()+[45,58,73,88,105,125][level-5];
+    const width=[3,5,7,9,12,16][level-5]+Math.floor(fraction*3);
+    const deadline=now()+[45,58,73,88,105,125][level-5]+Math.round(fraction*14);
     let best=ranked[0].m, bestScore=-Infinity;
     // Examine at most 16 candidate moves and use a short budget for touch devices.
     // Finish the current reply list so partially evaluated candidates cannot win unfairly.
@@ -123,7 +125,7 @@
         response=legal.find(m=>m.san===selected);
       }
     }
-    response??=choose(game,s.level);
+    response??=choose(game,s.level,s.stage||1);
     if (!response) return say(s,s.reason);
     const bot=commit(s,game,response);
     if (s.outcome) return say(s,s.reason);

@@ -94,35 +94,38 @@ test('respon catur untuk e4 memakai beberapa pembukaan legal pada tiap tingkat',
     assert(openings.size>=3);
   }
 });
-test('80 rute memuat aturan bertingkat; ronde kata tahan muat ulang dan pindah kelas termasuk migrasi sesi lawas',()=>{
+test('800 stage memuat aturan bertingkat; ronde kata tahan muat ulang dan pindah kelas termasuk migrasi sesi lawas',()=>{
   const c=vm.createContext({document:{addEventListener(){}},performance,player:null,main:{innerHTML:''},currentGrade:2,
     storage:new Map(),clay:()=>'',back:()=>'',btn:()=>'',lifeSummary:()=>'',shuffle:a=>Array.from(a),esc:String});
   for(const f of ['chess/chess-engine.js','catur.js','game-kata-balap.js','taman-game.js','variasi-game.js']){
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'..',f),'utf8'),c);
   }
   vm.runInContext(`const victories={};
-    function completedGame(id){return victories[id]||0;} function walletUser(){return {profile:{key:'test'}};} function progressStatus(){}
+    function completedStages(id){return victories[id]||0;}function completedGame(id){return Math.floor(completedStages(id)/10);} function stageNumber(l,s){return(l-1)*10+s;} function stageLabel(n){return String(n);} function stageHref(id,n){return '#game/'+id+'/'+n;} function walletUser(){return {profile:{key:'test'}};} function progressStatus(){}
     function kelasAktif(){return currentGrade;}function gameStorage(k,d){const s=storage.get(k);return s?JSON.parse(s):d;}
     function writeGame(k,v){storage.set(k,JSON.stringify(v));} function showGame(){main.current=gameRound;}`,c);
   const ids=vm.runInContext('Object.keys(tamanInfo)',c);
   for(const id of ids){
     const details=new Set();
     for(let l=1;l<=10;l++){
-      if(l>1){
-        c.openGameRoute(id,String(l));assert.match(c.main.innerHTML,/masih terkunci/);
-        vm.runInContext('victories['+JSON.stringify(id)+']='+String(l-1),c);
+      c.openGameRoute(id,String(l));assert.match(c.main.innerHTML,/Pilih stage/);
+      for(let st=1;st<=10;st++){
+        if(st<10){c.openGameRoute(id,String(l),String(st+1));assert.match(c.main.innerHTML,/masih terkunci/);}
+        if(l<10){c.openGameRoute(id,String(l+1),'1');assert.match(c.main.innerHTML,/masih terkunci/);}
+        c.openGameRoute(id,String(l),String(st));const r=c.main.current;
+        assert.equal(r.id,id);assert.equal(r.l,l);assert.equal(r.stage,st);assert(r.state);
+        vm.runInContext('victories['+JSON.stringify(id)+']='+String((l-1)*10+st),c);
       }
-      c.openGameRoute(id,String(l));const r=c.main.current;assert.equal(r.id,id);assert.equal(r.l,l);assert(r.state);
       const detail=c.gameDetail(id,l);assert(!detail.includes('undefined'));details.add(id==='catur'?detail:JSON.stringify(c.gameRule(id,l)));
     }
     assert.equal(details.size,10,id);
     for(const invalid of ['0','11','1.5','01','1e1']){c.openGameRoute(id,invalid);assert.match(c.main.innerHTML,/Pilih level/);assert.equal((c.main.innerHTML.match(/data-enter-game/g)||[]).length,10);}
   }
   const old={v:1,id:'kata',l:3,key:'kata/3',owner:'tamu',state:{level:3,deck:[0,1,2,3,4],round:1,hints:1,mistakes:0,spent:0,tries:[],over:false},finished:''};
-  c.storage.clear();vm.runInContext('gameRound=null',c);c.writeGame('kata/3',old);c.openGameRoute('kata','3');
+  c.storage.clear();vm.runInContext('gameRound=null',c);c.writeGame('kata/3',old);c.openGameRoute('kata','3','1');
   assert.equal(c.main.current.state.round,1);assert.equal(c.main.current.schoolGrade,2);
   const word=c.main.current.state;vm.runInContext('wordGame',c).act(word,'word:simetri');assert.equal(word.round,2);
   c.writeGame(c.main.current.slot,c.main.current);
-  c.currentGrade=4;c.openGameRoute('kata','3');assert.equal(c.main.current.schoolGrade,4);assert.equal(c.main.current.state.round,0);
-  c.currentGrade=2;c.openGameRoute('kata','3');assert.equal(c.main.current.state.round,2);
+  c.currentGrade=4;c.openGameRoute('kata','3','1');assert.equal(c.main.current.schoolGrade,4);assert.equal(c.main.current.state.round,0);
+  c.currentGrade=2;c.openGameRoute('kata','3','1');assert.equal(c.main.current.state.round,2);
 });

@@ -14,7 +14,11 @@ const istilahLanjutan={
     ['korelasi','Hubungan antara dua besaran yang dapat berubah bersama.'],
     ['replikasi','Pengulangan penelitian untuk memeriksa apakah hasilnya dapat ditemukan kembali.'],
     ['evaluasi','Penilaian sistematis terhadap proses atau hasil suatu kegiatan.'],
-    ['responden','Orang yang memberikan jawaban dalam sebuah survei.']
+    ['responden','Orang yang memberikan jawaban dalam sebuah survei.'],
+    ['literatur','Kumpulan karya tulis yang dipakai sebagai bahan kajian.'],
+    ['abstrak','Ringkasan singkat sebuah tulisan ilmiah.'],
+    ['sitasi','Rujukan pada sumber yang dipakai dalam suatu tulisan.'],
+    ['metode','Cara sistematis untuk menjalankan penelitian.']
   ],
   14:[
     ['diskon','Potongan terhadap harga awal suatu barang.'],
@@ -28,7 +32,11 @@ const istilahLanjutan={
     ['anggaran','Rencana pemasukan dan pengeluaran untuk periode tertentu.'],
     ['cadangan','Persediaan tambahan yang disimpan untuk kebutuhan tak terduga.'],
     ['verifikasi','Pemeriksaan untuk memastikan kebenaran sebuah informasi.'],
-    ['lampiran','Berkas yang disertakan bersama sebuah pesan atau surat.']
+    ['lampiran','Berkas yang disertakan bersama sebuah pesan atau surat.'],
+    ['loket','Tempat orang membeli tiket atau membayar layanan.'],
+    ['antrean','Barisan orang yang menunggu giliran.'],
+    ['garansi','Jaminan perbaikan barang dalam waktu tertentu.'],
+    ['nota','Bukti pembelian barang yang diberikan oleh penjual.']
   ]
 };
 function kataMateriKelas(grade){

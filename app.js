@@ -1,7 +1,7 @@
 'use strict';
 
 const learningTopics=materialList();
-const topics=learningTopics.concat(makeMixed(learningTopics));
+const topics=integrateUploads(learningTopics.concat(makeMixed(learningTopics)));
 const subjects=[...new Set(topics.map(t=>t.subject))].map(title=>({id:subjectId(title),title}));
 subjects.push({title:regionSubject,id:subjectId(regionSubject)});
 const main = document.querySelector('#main');
@@ -85,7 +85,7 @@ for(const item of document.querySelectorAll('[data-icon]')) item.innerHTML=icon(
 soundControl();
 function key(t){if(t.bank)return [t.grade,1,bankSlug(t.bank),1].join('/');return [t.grade,t.semester,subjects.find(s=>s.title===t.subject).id,t.chapter].join('/');}
 function route(view,t){return '#'+view+'/'+key(t);}
-function subjectHref(s){if(s.bank)return '#bank-soal';if(s.title===regionSubject)return '#daerah';if(s.id==='kuis-campuran')return '#belajar';return '#materi/'+grade+'/'+semester+'/'+s.id;}
+function subjectHref(s){if(s.bank)return legacySubjectLink(s.bank);if(s.title===regionSubject)return '#daerah';if(s.id==='kuis-campuran')return '#belajar';return '#materi/'+grade+'/'+semester+'/'+s.id;}
 function context(t){if(t.bank)return 'Kelas '+t.grade+' · Bank soal · '+esc(t.subject);return namaJenjang(t.grade)+' · '+periodeJenjang(t.grade,t.semester)+' · '+esc(t.subject);}
 function back(href,label){return '<a class="back" href="'+href+'">'+icon('left')+label+'</a>';}
 function btn(label,href,light=false){return '<a class="bigbtn'+(light?' light':'')+'" href="'+href+'">'+label+'</a>';}
@@ -94,8 +94,8 @@ function switcher(type,values,current,label) {
 }
 function chapters(s){
   const list=topics.filter(t=>t.grade===grade&&t.semester===semester&&t.subject===s.title);
-  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<p class="context">'+namaJenjang(grade)+' · '+periodeJenjang(grade,semester)+'</p><h1 class="view-title">'+s.title+'</h1><p class="intro">Pilih materi, lalu tentukan level tantanganmu. '+(grade<=12?'Urutan semester dapat disesuaikan oleh sekolah.':'')+'</p>'+bankRelated(s.title)+subjectBooks(s.title)+'<div class="chapter-list">'+list.map(t=>
-    '<a class="chapter" href="'+route('bab',t)+'"><span class="chapter-mark">'+icon('book')+'</span><div><span class="meta">'+(t.bookChapter?'Bab buku '+t.bookChapter:'Materi '+t.chapter)+' · '+t.questions.length+' soal</span><h2>'+quizText(t.title)+'</h2><small>'+levels.map((l,i)=>l.name+' '+roundSize(t,i+1)).join(' · ')+'</small></div><span class="tail">'+icon('right')+'</span></a>'
+  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<p class="context">'+namaJenjang(grade)+' · '+periodeJenjang(grade,semester)+'</p><h1 class="view-title">'+s.title+'</h1><p class="intro">Pilih materi, lalu tentukan level tantanganmu. '+(grade<=12?'Urutan semester dapat disesuaikan oleh sekolah.':'')+'</p>'+subjectBooks(s.title)+'<div class="chapter-list">'+list.map(t=>
+    '<a class="chapter" href="'+route('bab',t)+'"><span class="chapter-mark">'+icon('book')+'</span><div><span class="meta">'+(t.bookChapter?'Bab buku '+t.bookChapter:'Materi '+t.chapter)+' · '+chapterQuestionText(t)+'</span><h2>'+quizText(t.title)+'</h2><small>'+levels.map((l,i)=>l.name+' '+roundSize(t,i+1)).join(' · ')+'</small></div><span class="tail">'+icon('right')+'</span></a>'
   ).join('')+'</div></div>';
 }
 function shuffle(values){
@@ -132,8 +132,9 @@ function render(){
   if(t?.regional){regionIndex=t.provinceNumber-1;districtIndex=t.districtNumber?t.districtNumber-1:-1;}
   if(s&&!t?.bank&&/^(?:[1-9]|1[0-4])$/.test(g)&&['1','2'].includes(sem)){grade=Number(g);semester=Number(sem);save('localStorage','grade',grade);save('localStorage','semester',semester);}
   activeTopic=t;
-  if(view==='bank-soal'&&grade<=12)bankLibrary();
-  else if(view==='game')gameRoute(g,sem);
+  if(view==='bank-soal'){location.replace('#belajar');return;}
+  if(t?.bank&&(!['kuis','hasil'].includes(view)||!validRun(t))){location.replace(legacySubjectLink(t.bank));return;}
+  if(view==='game')gameRoute(g,sem,sub);
   else if(grade>12&&['daerah','islam','daftar-bab'].includes(view))home();
   else if(view==='daerah')regionPage();
   else if(view==='daftar-bab')chapterDirectory();
@@ -168,7 +169,7 @@ main.addEventListener('click',event=>{
     main.querySelector('[data-level="'+selectedLevel+'"]').focus({preventScroll:true});
   } else if(el.dataset.start && activeTopic) start(activeTopic,Number(el.dataset.start));
   else if(el.hasAttribute('data-choice') && activeTopic) choose(activeTopic,Number(el.dataset.choice));
-  else if(el.hasAttribute('data-bank-send')&&activeTopic?.bank)submit(activeTopic,run.draft);
+  else if(el.hasAttribute('data-bank-send')&&activeTopic)submit(activeTopic,run.draft);
   else if(el.hasAttribute('data-submit') && activeTopic) submit(activeTopic,run.draft);
   else if(el.hasAttribute('data-next') && activeTopic) next(activeTopic);
 });

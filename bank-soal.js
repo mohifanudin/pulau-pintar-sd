@@ -2,7 +2,7 @@
 
 const bankRoundCount=10;
 const bankDeckMemory=new Map();
-let bankLoadSerial=0,bankCache;
+let bankLoadSerial=0;
 function bankSlug(p){return 'bank-'+p.slug.replaceAll('_','-');}
 function bankTopic(p){
   return {bank:p,grade:p.grade,semester:1,chapter:1,subject:p.title,title:'Bank soal '+p.title};
@@ -12,25 +12,60 @@ function bankResolve(g,sem,sub,num){
   const p=globalThis.BANK_PACKS?.find(p=>String(p.grade)===g&&bankSlug(p)===sub);
   return p?bankTopic(p):null;
 }
-function bankLibrary(){
-  const packs=BANK_PACKS.filter(p=>p.grade===grade);
-  const tiles=packs.map(p=>{
-    const [art,tint]=artFor(p.title);
-    return '<a class="course tone-'+tint+'" href="'+route('bab',bankTopic(p))+'"><span class="course-icon">'+clay(art)+'</span><span><b>'+esc(p.title)+'</b><small>'+p.count.toLocaleString('id-ID')+' soal · 3 level</small></span>'+icon('right')+'</a>';
-  }).join('');
-  main.innerHTML='<div class="inner">'+back('#belajar','Ruang belajar')+'<section class="sheet bank-library"><div class="catalog-top"><div><p class="context">Kelas '+grade+' · Lintas semester</p><h1>Bank soal acak</h1></div>'+gradeSelect()+'</div><p>Pilih pelajaran dan levelmu. Setiap ronde berisi 10 soal dengan beberapa cara menjawab.</p><div class="course-grid">'+tiles+'</div></section></div>';
+const uploadSubjects=new Map();
+function uploadTitles(pack){
+  const plain=pack.title.replace(/\s*\([^)]*\)\s*$/,'').trim();
+  if(pack.slug==='pjok')return [pack.grade<=6?'PJOK':plain];
+  if(pack.slug==='sunda'&&pack.grade<=6)return ['Muatan Lokal'];
+  if(pack.slug==='ipas')return ['IPAS'];
+  if(pack.grade===10){
+    if(['physics','chem','bio'].includes(pack.slug))return ['Ilmu Pengetahuan Alam'];
+    if(['econ','socio','geo','history'].includes(pack.slug))return ['Ilmu Pengetahuan Sosial'];
+    if(pack.slug.startsWith('prak_'))return [plain.replace('Prakarya ','Prakarya · ')];
+  }
+  if(pack.slug==='pkwu')return ['Budi Daya','Kerajinan','Pengolahan','Rekayasa'].map(s=>'Prakarya dan Kewirausahaan · '+s);
+  return [plain];
 }
-function bankRelated(title){
-  const clean=s=>s.toLocaleLowerCase('id').replace(/\([^)]*\)|[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
-  const p=BANK_PACKS.find(p=>p.grade===grade&&clean(p.title)===clean(title));
-  return p?'<div class="actions">'+btn('Latihan acak '+esc(title),route('bab',bankTopic(p)),true)+'</div>':'';
+function integrateUploads(catalog){
+  const result=[...catalog];
+  for(const pack of BANK_PACKS){
+    for(const subject of uploadTitles(pack)){
+      const id=pack.grade+'/'+subject;
+      if(!uploadSubjects.has(id))uploadSubjects.set(id,[]);
+      uploadSubjects.get(id).push(pack);
+      for(const semester of [1,2]){
+        if(result.some(t=>t.grade===pack.grade&&t.semester===semester&&t.subject===subject))continue;
+        result.push({grade:pack.grade,subject,semester,chapter:1,title:'Latihan '+subject,optional:true,uploadOnly:true,
+          summary:'Latihan '+subject+' kelas '+pack.grade+' mencakup topik lintas semester.',skills:['Memahami kasus','Menjelaskan alasan'],questions:[]});
+      }
+    }
+  }
+  for(const t of result){
+    if(!t.mix)t.uploads=uploadSubjects.get(t.grade+'/'+t.subject);
+    else t.uploads=[...new Set(t.skills.flatMap(s=>uploadSubjects.get(t.grade+'/'+s)||[]))];
+  }
+  return result;
 }
-function bankChapter(t){
-  const scores=levelRecords(t);
-  const descriptions=['Pilih jawaban, jodohkan pasangan, dan isi jawaban singkat.','Periksa beberapa pilihan dan tentukan pernyataan yang benar.','Hubungkan jawaban dengan alasan, uji klaim, dan jelaskan pemikiranmu.'];
-  const resume=validRun(t)&&!run.done;
-  main.innerHTML='<div class="inner">'+back('#bank-soal','Pilih pelajaran')+'<section class="sheet"><p class="context">Kelas '+t.grade+' · Lintas semester</p><h1>'+esc(t.subject)+'</h1><p>Bank soal acak · '+t.bank.count.toLocaleString('id-ID')+' soal</p><h2 class="choose-title">Pilih level tantangan</h2><div class="level-grid">'+levels.map((l,i)=>'<button class="level-option" data-level="'+(i+1)+'" aria-pressed="'+(selectedLevel===i+1)+'">'+clay(['biologi','roket','bintang'][i],'level-toy')+'<b>Level '+(i+1)+' · '+l.name+'</b><span>'+descriptions[i]+'</span><small>10 soal · '+roundMinutes(i+1,10)+' menit</small>'+(scores[i+1]?'<small>Rekor '+scores[i+1].points+'/100</small>':'')+'</button>').join('')+'</div><p class="round-info">Jawaban yang bisa diperiksa otomatis menghasilkan bintang. Untuk soal uraian terbuka, tulis jawabanmu lalu bandingkan dengan contoh dan pembahasannya.</p><div class="actions">'+(resume?btn('Lanjutkan kuis · '+levels[run.level-1].name,route('kuis',t),true):'')+'<button class="bigbtn" data-start="'+selectedLevel+'">Mulai kuis baru · '+levels[selectedLevel-1].name+'</button></div><p data-bank-status role="status"></p></section></div>';
+function subjectQuestionCount(items){
+  const packs=new Set(items.flatMap(t=>t.uploads||[]));
+  return items.reduce((n,t)=>n+t.questions.length,0)+[...packs].reduce((n,p)=>n+p.count,0);
 }
+function legacySubjectLink(pack){
+  return '#materi/'+pack.grade+'/'+semester+'/'+subjectId(uploadTitles(pack)[0]);
+}
+function chapterQuestionText(t){
+  if(!t.uploads?.length)return t.questions.length+' soal';
+  const total=t.uploads.reduce((n,p)=>n+p.count,0).toLocaleString('id-ID');
+  return (t.uploadOnly?'':t.questions.length+' soal materi · ')+total+' soal pengayaan lintas semester';
+}
+const topicNoise=new Set(['dan','atau','yang','dalam','dengan','untuk','dari','pada','soal','kasus','materi','secara','memahami','menjelaskan','sederhana','membaca','informasi','mengenal','tepat','menganalisis','kalimat','tingkat']);
+function topicTerms(text){
+  return text.toLowerCase().normalize('NFKC').split(/[^\p{L}\p{N}]+/u).filter(s=>s.length>=3&&!topicNoise.has(s));
+}
+function topicScore(label,terms){
+  return topicTerms(label).reduce((n,word)=>n+Number(terms.has(word)),0);
+}
+
 function bankDecode(data,row){
   const names=['id','type','difficulty','topic','prompt','key','explanation'];
   return Object.fromEntries(row.map((value,i)=>[names[i],Array.isArray(value)?value.map(n=>data.strings[n]).join('\n'):data.strings[value]]));
@@ -55,7 +90,7 @@ function bankCycle(data,pool,avoid){
   const leading=new Set(first);
   return first.concat(order.filter(i=>!leading.has(i)));
 }
-function bankDraw(pack,data,level){
+function bankDraw(pack,data,level,count=bankRoundCount,terms=null){
   const pool=data.rows.flatMap((row,i)=>bankLevel(data.strings[row[2]])===level?[i]:[]);
   if(pool.length<bankRoundCount)throw Error('Paket belum lengkap.');
   const storageKey='bank-deck-'+pack.url+'-'+level;
@@ -63,50 +98,99 @@ function bankDraw(pack,data,level){
   const allowed=new Set(pool);
   let remaining=Array.isArray(saved?.remaining)&&saved.remaining.every(i=>allowed.has(i))&&new Set(saved.remaining).size===saved.remaining.length?saved.remaining.slice():[];
   const order=[];
-  while(order.length<bankRoundCount){
+  while(order.length<count){
     if(!remaining.length)remaining=bankCycle(data,pool,new Set([...(saved?.previous||[]),...order]));
-    order.push(...remaining.splice(0,bankRoundCount-order.length));
+    const take=Math.min(remaining.length,count-order.length);
+    // Draw a general review question as well as cases sharing the chapter's vocabulary.
+    const avoided=new Set([...(saved?.previous||[]),...order]);
+    for(let k=0;k<take;k++){
+      let best=-1,at=0;
+      for(let i=0;i<remaining.length;i++){
+        const row=remaining[i];
+        if(avoided.has(row))continue;
+        const score=terms&&order.length%3!==2?topicScore(data.strings[data.rows[row][3]],terms):0;
+        if(score>best){at=i;best=score;}
+        if(!terms||order.length%3===2||score>=3)break;
+      }
+      order.push(remaining.splice(at,1)[0]);
+    }
   }
   const state={remaining,previous:order};
   bankDeckMemory.set(storageKey,state);save('localStorage',storageKey,state);
   return order;
 }
-async function bankStart(t,level){
-  const serial=++bankLoadSerial,from=location.hash,owner=player?.key;
-  const current=()=>serial===bankLoadSerial&&location.hash===from&&owner===player?.key;
-  const button=main.querySelector('[data-start]');
-  if(button){button.disabled=true;button.textContent='Menyiapkan soal…';}
-  try{
-    if(bankCache?.url!==t.bank.url){
-      const response=await fetch(t.bank.url);
-      if(!response.ok)throw Error('Paket belum termuat.');
-      const data=await response.json();
-      if(!current())return;
-      if(data.rows?.length!==t.bank.count||!Array.isArray(data.strings))throw Error('Paket belum lengkap.');
-      bankCache={url:t.bank.url,data};
-    }
-    const data=bankCache.data;
-    const begin=()=>{
-      if(!current()||!main.contains(button))return;
-      const order=bankDraw(t.bank,data,level);
-      const questions=order.map(i=>{
-        const record=bankDecode(data,data.rows[i]), q=bankQuestion(record);
-        const type=q.manual?'written':q.fields?'fields':q.correct.length===1?'single':'multi';
-        return {id:record.id,level,type,prompt:q.prompt,skill:record.type,options:q.options||[],answer:q.correct||[],fields:q.fields,model:q.model,why:q.explanation};
-      });
-      beginRound(t,level,order,questions,crypto.randomUUID());
-    };
-    if(navigator.locks)await navigator.locks.request('bank-round-'+t.bank.url+'-'+level,begin);else begin();
-  }catch(error){
-    if(current()&&main.contains(button)){
-      button.disabled=false;button.textContent='Coba muat lagi';
-      let note=main.querySelector('[data-bank-status]');
-      if(!note){note=document.createElement('p');note.setAttribute('role','status');button.after(note);}
-      note.textContent='Soal belum bisa dibuka. Periksa koneksi, lalu coba lagi.';
-      console.error('Paket soal gagal dibuka',error);
+const packCache=new Map();
+async function loadQuestionPack(p){
+  if(packCache.has(p.url))return packCache.get(p.url);
+  const response=await fetch(p.url);
+  if(!response.ok)throw Error('Paket belum termuat.');
+  const data=await response.json();
+  if(data.rows?.length!==p.count||!Array.isArray(data.strings))throw Error('Paket belum lengkap.');
+  if(packCache.size>=8)packCache.delete(packCache.keys().next().value);
+  packCache.set(p.url,data);
+  return data;
+}
+function prepareImported(record,level){
+  const q=bankQuestion(record);
+  const type=q.manual?'written':q.fields?'fields':q.correct.length===1?'single':'multi';
+  return {id:record.id,imported:true,level,type,prompt:q.prompt,skill:record.type,options:q.options||[],answer:q.correct||[],fields:q.fields,model:q.model,why:q.explanation};
+}
+function planImported(t,questions){
+  const groups=new Map(),slots=[];
+  if(t.uploadOnly){
+    for(let i=0;i<bankRoundCount;i++)slots.push(i);
+  }else{
+    // Keep the opening reasoning problem and preserve listening and visual activities.
+    const eligible=questions.map((q,i)=>({q,i})).filter(({q,i})=>i>0&&!q.audio&&!q.reading&&!q.diagram&&
+      (!t.mix||uploadSubjects.has(t.grade+'/'+q.skill)));
+    const count=Math.min(eligible.length,Math.max(1,Math.floor(questions.length/3)));
+    for(let n=0;n<count;n++){
+      const lo=Math.floor(n*eligible.length/count),hi=Math.floor((n+1)*eligible.length/count);
+      slots.push(eligible[lo+Math.floor(Math.random()*(hi-lo))].i);
     }
   }
+  const decks=new Map();
+  for(const i of slots){
+    const subject=t.mix?questions[i].skill:t.subject;
+    let deck=decks.get(subject);
+    if(!deck?.length){deck=shuffle(uploadSubjects.get(t.grade+'/'+subject));decks.set(subject,deck);}
+    const pack=deck.pop();
+    if(!groups.has(pack))groups.set(pack,[]);
+    groups.get(pack).push(i);
+  }
+  return groups;
 }
+async function integratedStart(t,level,order,questions,attemptId){
+  const groups=planImported(t,questions);
+  if(!groups.size){beginRound(t,level,order,questions,attemptId);return;}
+  const serial=++bankLoadSerial,from=location.hash,owner=player?.key;
+  const button=main.querySelector('[data-start]');
+  const current=()=>serial===bankLoadSerial&&location.hash===from&&owner===player?.key&&main.contains(button);
+  button.disabled=true;button.textContent='Menyiapkan soal…';
+  try{
+    const job=await Promise.all(Array.from(groups,async([pack,slots])=>({pack,slots,data:await loadQuestionPack(pack)})));
+    const begin=()=>{
+      if(!current())return;
+      const terms=new Set(topicTerms([t.title,...t.skills,...(t.submaterials||[]).map(m=>m.title)].join(' ')));
+      for(const {pack,slots,data} of job){
+        const ids=bankDraw(pack,data,level,slots.length,t.mix||t.uploadOnly?null:terms);
+        slots.forEach((slot,j)=>{
+          const r=bankDecode(data,data.rows[ids[j]]);
+          questions[slot]={...prepareImported(r,level),enrichment:pack.title+' · '+r.topic.split(';').join(' dan')};
+        });
+      }
+      beginRound(t,level,order,questions,attemptId);
+    };
+    if(navigator.locks)await navigator.locks.request('pulau-undian-soal',begin);else begin();
+  }catch(error){
+    if(!current())return;
+    button.disabled=false;button.textContent='Coba muat lagi';
+    let note=main.querySelector('[data-bank-status]');
+    if(!note){note=document.createElement('p');note.dataset.bankStatus='';note.setAttribute('role','status');button.after(note);}
+    note.textContent='Sebagian soal belum termuat. Periksa koneksi dan coba lagi.';
+  }
+}
+
 function bankNormalize(value){
   return String(value).normalize('NFKC').toLocaleLowerCase('id').trim().replace(/\s+/g,' ');
 }
@@ -143,7 +227,7 @@ function bankResponse(t,q){
   return inputs+'<div class="feedback '+(correct?'':'try')+'" role="status"><strong>'+(manual?'Bandingkan dengan jawabanmu':correct?'Betul! Satu bintang untukmu.':'Pelajari jawaban berikut')+'</strong><p class="bank-lines">'+quizText(manual?q.model:bankFieldKey(q))+'</p><p class="bank-lines">'+quizText(q.why)+'</p></div><div class="actions"><button class="bigbtn" data-next>'+(run.index===run.order.length-1?'Lihat hasil akhir':'Soal berikutnya')+'</button></div>';
 }
 function bankDraft(e){
-  if(!e.target.matches?.('[data-bank-field]')||!activeTopic?.bank||!run||run.done||run.answers[run.index])return;
+  if(!e.target.matches?.('[data-bank-field]')||!activeTopic||!run||run.done||run.answers[run.index])return;
   const controls=Array.from(main.querySelectorAll('[data-bank-field]'));
   const q=run.questions[run.index];
   run.draft=Array(q.type==='written'?1:q.fields.length).fill('');

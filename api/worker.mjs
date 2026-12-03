@@ -52,9 +52,11 @@ async function cloudWallet(env,id,data,restore) {
   return [200,{ok:true,name,balance:Number(stars),lives:Number(lives),unlocked:Number(unlocked)===1,
     revision:Number(revision),spent:Number(used)===1}];
 }
-async function gameProgress(env,id,{wins=[]}){
+async function gameProgress(env,id,{wins=[],stages=[]}){
   if(!Array.isArray(wins)||wins.length>80||!wins.every(pair=>Array.isArray(pair)&&pair.length===2&&
     games.has(pair[0])&&Number.isInteger(pair[1])&&pair[1]>=1&&pair[1]<=10))return [400,{ok:false}];
+  if(!Array.isArray(stages)||stages.length>80||!stages.every(pair=>Array.isArray(pair)&&pair.length===2&&
+    games.has(pair[0])&&Number.isInteger(pair[1])&&pair[1]>=1&&pair[1]<=100))return [400,{ok:false}];
   if(wins.length){
     // A single statement advances only across an unbroken chain of reported wins.
     await execSql(env,`WITH RECURSIVE won(game,lv) AS (
@@ -71,10 +73,27 @@ async function gameProgress(env,id,{wins=[]}){
       ON CONFLICT(player_key,game) DO UPDATE SET completed=excluded.completed
       WHERE excluded.completed>game_progress.completed`,[JSON.stringify(wins),id,id,id]);
   }
-  const result=await execSql(env,`SELECT park_open,(SELECT json_group_object(game,completed)
-    FROM game_progress WHERE player_key=?) FROM quiz_wallets WHERE player_key=?`,[id,id]);
+  // Existing whole-level wins and newer per-level stage counts share the same table.
+  const progressRows=`SELECT CASE WHEN instr(game,'/')=0 THEN game ELSE substr(game,1,instr(game,'/')-1) END AS name,
+    CASE WHEN instr(game,'/')=0 THEN completed*10 ELSE (CAST(substr(game,instr(game,'/')+1) AS INTEGER)-1)*10+completed END AS n
+    FROM game_progress WHERE player_key=?`;
+  if(stages.length){
+    await execSql(env,`WITH RECURSIVE saved AS (${progressRows}), wins(name,n) AS (
+      SELECT DISTINCT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?)
+    ), chain(name,n) AS (
+      SELECT names.name,COALESCE(MAX(saved.n),0) FROM (SELECT DISTINCT name FROM wins) names
+      LEFT JOIN saved USING(name) WHERE EXISTS(SELECT 1 FROM quiz_wallets WHERE player_key=? AND park_open=1)
+      GROUP BY names.name UNION ALL SELECT w.name,w.n FROM wins w JOIN chain c ON c.name=w.name AND w.n=c.n+1
+    ) INSERT INTO game_progress(player_key,game,completed)
+    SELECT ?,name||'/'||((n-1)/10+1),MAX((n-1)%10+1) FROM chain WHERE n>0 GROUP BY name,(n-1)/10
+    ON CONFLICT(player_key,game) DO UPDATE SET completed=MAX(game_progress.completed,excluded.completed)`,[id,JSON.stringify(stages),id,id]);
+  }
+  const result=await execSql(env,`WITH saved AS (${progressRows}), tops AS (SELECT name,MAX(n) n FROM saved GROUP BY name)
+    SELECT park_open,(SELECT json_group_object(name,n) FROM tops) FROM quiz_wallets WHERE player_key=?`,[id,id]);
   if(!result.rows.length||Number(result.rows[0][0].value)!==1)return [403,{ok:false}];
-  return [200,{ok:true,completed:JSON.parse(result.rows[0][1].value)}];
+  const progress=JSON.parse(result.rows[0][1].value);
+  const completed=Object.fromEntries(Object.entries(progress).map(([g,n])=>[g,Math.floor(n/10)]));
+  return [200,{ok:true,completed,stages:progress}];
 }
 export default {
   async fetch(req, env) {
