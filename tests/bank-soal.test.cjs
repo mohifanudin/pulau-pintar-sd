@@ -56,7 +56,7 @@ test('Setiap paket unggahan masuk kedua semester dalam katalog pelajaran dan bab
   for(const sem of [1,2]){
     const rows=topics.filter(t=>t.semester===sem&&!t.mix);
     assert.equal(new Set(rows.flatMap(t=>Array.from(t.uploads||[],p=>p.url))).size,219);
-    assert.equal(ctx.subjectQuestionCount(rows.filter(t=>t.grade===1&&t.subject==='Matematika')),1048);
+    assert.equal(rows.find(t=>t.grade===1&&t.subject==='Matematika').uploads[0].slug,'math');
     for(const t of rows)assert(t.uploads?.every(p=>p.grade===t.grade)??true);
   }
   for(const t of topics.filter(t=>t.uploads?.length)){

@@ -94,8 +94,8 @@ function switcher(type,values,current,label) {
 }
 function chapters(s){
   const list=topics.filter(t=>t.grade===grade&&t.semester===semester&&t.subject===s.title);
-  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<p class="context">'+namaJenjang(grade)+' · '+periodeJenjang(grade,semester)+'</p><h1 class="view-title">'+s.title+'</h1><p class="intro">Pilih materi, lalu tentukan level tantanganmu. '+(grade<=12?'Urutan semester dapat disesuaikan oleh sekolah.':'')+'</p>'+subjectBooks(s.title)+'<div class="chapter-list">'+list.map(t=>
-    '<a class="chapter" href="'+route('bab',t)+'"><span class="chapter-mark">'+icon('book')+'</span><div><span class="meta">'+(t.bookChapter?'Bab buku '+t.bookChapter:'Materi '+t.chapter)+' · '+chapterQuestionText(t)+'</span><h2>'+quizText(t.title)+'</h2><small>'+levels.map((l,i)=>l.name+' '+roundSize(t,i+1)).join(' · ')+'</small></div><span class="tail">'+icon('right')+'</span></a>'
+  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<p class="context">'+namaJenjang(grade)+' · '+periodeJenjang(grade,semester)+'</p><h1 class="view-title">'+s.title+'</h1><p class="intro">Pilih materi, lalu tentukan level tantanganmu. '+(grade<=12?'Urutan semester dapat disesuaikan oleh sekolah.':'')+'</p>'+'<div class="chapter-list">'+list.map(t=>
+    '<a class="chapter" href="'+route('bab',t)+'"><span class="chapter-mark">'+icon('book')+'</span><div><span class="meta">'+(t.bookChapter?'Bab '+t.bookChapter:'Materi '+t.chapter)+'</span><h2>'+quizText(t.title)+'</h2></div><span class="tail">'+icon('right')+'</span></a>'
   ).join('')+'</div></div>';
 }
 function shuffle(values){
@@ -112,14 +112,14 @@ let activeTopic;
 function render(){
   clearInterval(tickHandle);
   const [view,g,sem,sub,ch]=location.hash.slice(1).split('/');
+  if(view==='bank-soal'||view==='buku'){location.replace('#belajar');return;}
   if(view==='mahasiswa'||view==='umum'){
     catatPilihanKelas(view==='mahasiswa'?13:14);
     location.replace('#belajar');return;
   }
   if(!['kuis','hasil','game'].includes(view))quietEffect();
   document.querySelector('#starsNav').classList.toggle('active',view==='koleksi');
-  document.querySelector('#learnNav').classList.toggle('active',!['koleksi','buku','pemain','game'].includes(view));
-  document.querySelector('#bookNav').classList.toggle('active',view==='buku');
+  document.querySelector('#learnNav').classList.toggle('active',!['koleksi','pemain','game'].includes(view));
   document.querySelector('#playerNav').classList.toggle('active',view==='pemain');
   document.querySelector('#gameNav').classList.toggle('active',view==='game');
   activeTopic=null;
@@ -132,7 +132,6 @@ function render(){
   if(t?.regional){regionIndex=t.provinceNumber-1;districtIndex=t.districtNumber?t.districtNumber-1:-1;}
   if(s&&!t?.bank&&/^(?:[1-9]|1[0-4])$/.test(g)&&['1','2'].includes(sem)){grade=Number(g);semester=Number(sem);save('localStorage','grade',grade);save('localStorage','semester',semester);}
   activeTopic=t;
-  if(view==='bank-soal'){location.replace('#belajar');return;}
   if(t?.bank&&(!['kuis','hasil'].includes(view)||!validRun(t))){location.replace(legacySubjectLink(t.bank));return;}
   if(view==='game')gameRoute(g,sem,sub);
   else if(grade>12&&['daerah','islam','daftar-bab'].includes(view))home();
@@ -140,7 +139,6 @@ function render(){
   else if(view==='daftar-bab')chapterDirectory();
   else if(view==='islam')islamPage();
   else if(view==='pemain')playerView();
-  else if(view==='buku')library();
   else if(view==='koleksi')collection();
   else if(view==='materi'&&s&&String(grade)===g&&String(semester)===sem)chapters(s);
   else if(t&&view==='bab')chapter(t,s);

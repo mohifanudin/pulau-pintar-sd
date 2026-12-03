@@ -105,14 +105,14 @@ function chapter(t,s) {
   const levelButtons=levels.map((l,i)=>{
     const lv=i+1, n=roundSize(t,lv);
     const best=scores[lv];
-    return '<button type="button" class="level-option" data-level="'+lv+'" aria-pressed="'+(selectedLevel===lv)+'">'+clay(['biologi','roket','bintang'][i],'level-toy')+'<b>Level '+lv+' · '+l.name+'</b><span>'+esc(l.description)+'</span><small>'+n+' soal · '+roundMinutes(lv,n)+' menit</small>'+(best?'<small>Rekor '+best.points+'/100</small>':'')+'</button>';
+    return '<button type="button" class="level-option" data-level="'+lv+'" aria-pressed="'+(selectedLevel===lv)+'">'+clay(['biologi','roket','bintang'][i],'level-toy')+'<b>Level '+lv+' · '+l.name+'</b><span>'+esc(l.description)+'</span><small>'+roundMinutes(lv,n)+' menit</small>'+(best?'<small>Rekor '+best.points+'/100</small>':'')+'</button>';
   }).join('');
   const n=roundSize(t,selectedLevel);
   const resume=validRun(t)&&!run.done&&run.level===selectedLevel;
   const resumeLink=resume?btn(Date.now()>=run.deadline&&!run.lastAnsweredAt?'Lihat hasil kuis sebelumnya':'Lanjutkan kuis',route('kuis',t)):'';
-  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet"><p class="context">'+context(t)+'</p><h1>'+quizText(t.title)+'</h1><p class="meta">'+(t.bookChapter?'Bab buku '+t.bookChapter:'Materi '+t.chapter)+(t.pages?' · Buku halaman '+esc(t.pages):'')+' · '+(t.mix?'Soal dari beberapa pelajaran':chapterQuestionText(t))+'</p>'+
+  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet"><p class="context">'+context(t)+'</p><h1>'+quizText(t.title)+'</h1><p class="meta">'+(t.bookChapter?'Bab '+t.bookChapter:'Materi '+t.chapter)+'</p>'+
   '<h2 class="choose-title">Pilih level tantangan</h2><div class="level-grid">'+levelButtons+'</div>'+
-  '<p class="round-info">'+(t.uploads?.length&&!t.uploadOnly?'Soal materi dan pengayaan diacak dalam satu ronde. ':'')+'Ada <b>'+n+' soal</b> dalam <b>'+roundMinutes(selectedLevel,n)+' menit</b>. Waktu mulai saat kamu menekan Mulai. Jika waktu habis, jawaban yang sudah dikirim tetap dihitung.</p>'+
+  '<p class="round-info">'+(t.uploads?.length&&!t.uploadOnly?'Soal materi dan pengayaan diacak dalam satu ronde. ':'')+'Waktu bermain <b>'+roundMinutes(selectedLevel,n)+' menit</b>. Waktu mulai saat kamu menekan Mulai. Jika waktu habis, jawaban yang sudah dikirim tetap dihitung.</p>'+
   '<div class="actions">'+resumeLink+'<button type="button" data-start="'+selectedLevel+'" class="bigbtn '+(resume?'light':'')+'">'+(resume?'Mulai ulang':'Mulai kuis')+' · '+levels[selectedLevel-1].name+'</button></div>'+
   '<p class="player-note">'+(player?'Pemain <b>'+esc(player.name)+'</b>.':'Mode tamu. <a href="#pemain" data-player-return>Isi nama pemain</a> untuk menyimpan hasil ke Turso.')+'</p><details class="mission-notes"><summary>Pelajari materi dan sumber</summary><div class="summary"><b>Ringkasan bab</b><p>'+quizText(t.summary)+'</p></div>'+readingNotes(t)+'<details class="skill-list"><summary>Materi yang dilatih ('+t.skills.length+')</summary><ul>'+t.skills.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>'+studySource(t)+'</details>'+practiceView(t)+'</section></div>';
 }
@@ -243,7 +243,7 @@ function questionHeading(prompt){
 function quiz(t) {
   const q=questionForRound(t,run.index), n=run.order.length;
   main.innerHTML='<div class="inner">'+back(route('bab',t),'Kembali ke materi')+'<section class="sheet quiz-sheet'+(q.imported||t.bank?' bank-question':'')+'"><div class="quiz-head"><p class="context">'+context(t)+'</p><div class="quiz-badges"><span class="chip">'+icon('star')+' '+performanceFor(t).points+' poin</span><span class="timer">'+clay('waktu')+' Sisa waktu <b role="timer" data-clock></b></span></div></div>'+
-    '<p class="time-note" aria-live="polite" data-time-note></p><div class="scoreline"><span>Soal '+(run.index+1)+' dari '+n+'</span><span class="meta">Level '+run.level+' · '+levels[run.level-1].name+'</span></div><div class="track"><span style="width:'+(100*(run.index+1)/n)+'%"></span></div>'+
+    '<p class="time-note" aria-live="polite" data-time-note></p><div class="scoreline"><span>Soal '+(run.index+1)+'</span><span class="meta">Level '+run.level+' · '+levels[run.level-1].name+'</span></div><div class="track"><span style="width:'+(100*(run.index+1)/n)+'%"></span></div>'+
     (run.answers[run.index]&&q.skill&&!islamSubjects.includes(t.subject)?'<p class="skill-name">'+esc(q.skill)+'</p>':'')+(q.enrichment?'<p class="skill-name">Pengayaan · '+esc(q.enrichment)+'</p>':'')+stimulus(q)+'<h1 class="question">'+questionHeading(q.prompt)+'</h1><div id="response-panel">'+answerPanel(t)+'</div></section></div>';
   clearInterval(tickHandle);
   if(advanceClock(t)&&!run.lastAnsweredAt) tickHandle=setInterval(()=>advanceClock(t),250);
@@ -282,12 +282,12 @@ function next(t) {
 function result(t,s){
   const score=performanceFor(t);
   queueScore(t,score);
-  const {earned,total,points}=score,missing=run.order.length-run.answers.length;
+  const {earned,points}=score,missing=run.order.length-run.answers.length;
   const written=run.version===3?run.answers.filter((_,i)=>run.questions[i].type==='written').length:0;
   const seconds=Math.max(0,Math.ceil(((run.finished||run.deadline)-run.started)/1000));
-  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet result">'+confetti()+'<div class="prize-orbit" aria-hidden="true">'+clay('bintang','satellite a')+sprite('cup')+clay('pesta','satellite b')+'</div><p class="context">'+context(t)+'</p><h1>'+(run.timedOut?'Waktu habis!':'Kuis selesai!')+'</h1><p>'+quizText(t.title)+' · Level '+run.level+' '+levels[run.level-1].name+'</p><div class="points">'+points+' <small style="font-size:1.1rem">/ 100 poin</small></div><p class="result-star">★ '+earned+' bintang</p><p>'+earned+' dari '+total+(total!==run.order.length?' soal otomatis benar':' soal benar')+(written?' · '+written+' jawaban terbuka untuk dibahas':'')+' · Waktu '+clockText(seconds)+'</p>'+(missing?'<p>'+missing+' soal belum dijawab. Yuk, pelajari pembahasannya!</p>':'')+
+  main.innerHTML='<div class="inner">'+back(subjectHref(s),'Daftar materi')+'<section class="sheet result">'+confetti()+'<div class="prize-orbit" aria-hidden="true">'+clay('bintang','satellite a')+sprite('cup')+clay('pesta','satellite b')+'</div><p class="context">'+context(t)+'</p><h1>'+(run.timedOut?'Waktu habis!':'Kuis selesai!')+'</h1><p>'+quizText(t.title)+' · Level '+run.level+' '+levels[run.level-1].name+'</p><div class="points">'+points+' <small style="font-size:1.1rem">/ 100 poin</small></div><p class="result-star">★ '+earned+' bintang</p><p>Waktu '+clockText(seconds)+'</p>'+(written?'<p>Bandingkan jawaban terbukamu dengan contoh di pembahasan.</p>':'')+(missing?'<p>Masih ada soal yang belum dijawab.</p>':'')+
     lifeSummary()+'<p class="player-note">'+(player?esc(player.name)+' · '+statusHtml():'Mode tamu · hasil di perangkat ini.')+'</p><div class="actions"><button class="bigbtn" data-start="'+run.level+'">Main lagi</button><a class="bigbtn light" href="'+route('bab',t)+'" data-go-level="'+Math.min(3,run.level+1)+'">'+(run.level<3?'Coba level '+(run.level+1):'Pilih level')+'</a>'+btn('Taman Game','#game',true)+btn('Materi lain',subjectHref(s),true)+'</div></section>'+
-    '<details class="sheet review"><summary>Lihat pembahasan '+run.order.length+' soal</summary><ol>'+run.order.map((qi,i)=>{
+    '<details class="sheet review"><summary>Lihat pembahasan</summary><ol>'+run.order.map((qi,i)=>{
       const q=questionForRound(t,i), a=run.answers[i];
       if(q.type==='fields'||q.type==='written')return '<li class="bank-lines"><b>'+quizText(q.prompt)+'</b><p>Jawabanmu: '+quizText(responseText(q,a))+'</p><p>'+(q.type==='written'?'Contoh jawaban':'Kunci jawaban')+': '+quizText(q.type==='written'?q.model:bankFieldKey(q))+'</p><small>'+quizText(q.why)+'</small></li>';
       return '<li><b>'+quizText(q.prompt)+'</b>'+stimulus(q)+'<p>Jawabanmu: '+quizText(responseText(q,a))+'</p>'+(!answerMatches(q,a)?'<p>Jawaban benar: '+quizText(responseText(q,q.answer))+'</p>':'')+'<small>'+quizText(q.why)+'</small></li>';
@@ -301,7 +301,7 @@ function collection(){
     const t=resolveTopic(k);if(!t)continue;
     for(const [level,v] of Object.entries(levelRecords(t))){
       total+=v.earned;
-      cards.push('<a href="'+route('bab',t)+'" data-go-level="'+level+'" class="record"><div><small>'+context(t)+' · Level '+level+'</small><h3>'+quizText(t.title)+'</h3></div><span>★ '+v.earned+' / '+v.total+'</span></a>');
+      cards.push('<a href="'+route('bab',t)+'" data-go-level="'+level+'" class="record"><div><small>'+context(t)+' · Level '+level+'</small><h3>'+quizText(t.title)+'</h3></div><span>★ '+v.earned+' bintang</span></a>');
     }
   }
   main.innerHTML='<div class="inner">'+back('#belajar','Ruang belajar')+'<section class="sheet"><span class="chip">'+icon('star')+' '+total+' bintang</span><h1>Koleksi bintang</h1>'+lifeSummary()+'<p class="intro">Hasil terbaik setiap level tersimpan di perangkat ini.</p>'+(cards.length?'<div class="collection">'+cards.join('')+'</div>':'<div class="empty"><p>Mainkan satu kuis untuk mengisi koleksimu.</p>'+btn('Pilih pelajaran','#belajar')+'</div>')+'</section></div>';

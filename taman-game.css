@@ -18,7 +18,7 @@
 @media(prefers-reduced-motion:reduce){.game-hero>.clay,.game-card:hover .clay{animation:none!important}}
 .board-token{display:inline-block;position:relative;font-style:normal;line-height:1}.tile-board button:hover:not(:disabled){z-index:2}.race-garage .clay{filter:drop-shadow(0 3px 2px #8b7cbd50)}.game-finish .prize-orbit .toy-planet{width:76px;height:76px}.race-controls .bigbtn:focus-visible,.tile-board button:focus-visible,.sos-board button:focus-visible{outline:3px solid #5747ad;outline-offset:-3px}
 @media(max-width:480px){
-  .top nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;width:100%;min-width:0}
+  .top nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;width:100%;min-width:0}
   .top nav a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding:4px 0;line-height:1.15;min-height:43px;gap:2px}
   #starsNav small{position:absolute;right:2px;top:1px;font-size:.62rem}
   .launch-hero{grid-template-columns:54% 46%}.launch-copy{padding-left:15px}.launch-copy h1{font-size:clamp(1.65rem,7.3vw,2.2rem);letter-spacing:-.055em}

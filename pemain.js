@@ -115,7 +115,7 @@ document.addEventListener('click',async e=>{
       if(!panel.isConnected||player?.key!==p.key)return;
       panel.innerHTML=history.length?'<h3>15 hasil terbaru</h3><ul>'+history.map(([topic,lv,correct,total,date])=>{
         const t=resolveTopic(topic);
-        return '<li>'+esc(t?namaJenjang(t.grade)+' · '+t.subject+' · '+t.title:topic)+' · Level '+esc(lv)+' · '+esc(correct)+'/'+esc(total)+' benar · '+esc(new Date(date.replace(' ','T')+'Z').toLocaleDateString('id-ID'))+'</li>';
+        return '<li>'+esc(t?namaJenjang(t.grade)+' · '+t.subject+' · '+t.title:topic)+' · Level '+esc(lv)+' · '+esc(Math.round(100*correct/total))+'/100 poin · '+esc(new Date(date.replace(' ','T')+'Z').toLocaleDateString('id-ID'))+'</li>';
       }).join('')+'</ul>':'Belum ada hasil kuis di Turso.';
     }catch{if(panel.isConnected)panel.textContent='Riwayat belum dapat dimuat. Coba lagi saat terhubung.';}
   }

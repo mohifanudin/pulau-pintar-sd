@@ -35,14 +35,12 @@ function islamPage(){
   const groups=islamSubjects.map(subject=>{
     const rows=chapters.filter(t=>t.subject===subject).sort((a,b)=>a.chapter-b.chapter);
     return '<section class="islam-course"><h2>'+esc(subject)+'</h2>'+rows.map(t=>{
-      const counts=levels.map((level,i)=>level.name+' '+indicesAtLevel(t,i+1).length);
-      return '<a class="book-row" href="'+route('bab',t)+'"><span><b>'+quizText(t.title)+'</b><small>'+counts.join(' · ')+' soal</small></span><span aria-hidden="true">›</span></a>';
+      return '<a class="book-row" href="'+route('bab',t)+'"><span><b>'+quizText(t.title)+'</b></span><span aria-hidden="true">›</span></a>';
     }).join('')+'</section>';
   });
-  main.innerHTML='<div class="inner">'+back('#belajar','Semua pelajaran')+'<section class="sheet"><h1>Ruang belajar Islam</h1><p class="intro">Pilih kelas dan semester. Angka di bawah setiap materi menunjukkan jumlah soal per level.</p>'+
+  main.innerHTML='<div class="inner">'+back('#belajar','Semua pelajaran')+'<section class="sheet"><h1>Ruang belajar Islam</h1><p class="intro">Pilih kelas dan semester.</p>'+
     '<div class="library-controls">'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+'</div>'+groups.join('')+
-    '<details class="skill-list"><summary>Buku madrasah kelas '+grade+'</summary><ul>'+bukuMadrasah.filter(book=>book[0]===grade).map(book=>'<li><a href="'+esc(book[2])+'" target="_blank" rel="noopener">'+esc(book[1])+' (PDF)</a></li>').join('')+'</ul></details>'+
-    '<p class="source-links"><a href="https://lampung.kemenag.go.id/kanwil-kementerian-agama-provinsi-lampung/info/buku-teks-utama-btu-mata-pelajaran-pai-dan-bahasa-arab-pada-mi-mts-dan-ma" target="_blank" rel="noopener">Buku madrasah Kemenag</a> · <a href="https://quran.kemenag.go.id/" target="_blank" rel="noopener">Qur’an Kemenag</a></p></section></div>';
+    '<p class="source-links"><a href="https://quran.kemenag.go.id/" target="_blank" rel="noopener">Qur’an Kemenag</a></p></section></div>';
 }
 
 // Keep runs of Arabic together inside Indonesian sentences, including vowel marks.

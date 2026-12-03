@@ -24,7 +24,7 @@ function catatPilihanKelas(value){
   return n;
 }
 function terapkanKelas(n){
-  if(grade!==n){subjectSearch='';subjectFilter='Semua';chapterSubject='';bookSearch='';bookKind='Semua';}
+  if(grade!==n){subjectSearch='';subjectFilter='Semua';chapterSubject='';}
   grade=n;
 }
 function namaJenjang(n){return n===13?'Mahasiswa':n===14?'Umum':'kelas '+n;}
@@ -47,7 +47,7 @@ function wajibPilihKelas(inPark=false){
 }
 function kelasSesuaiRute(view,g){
   const n=kelasAktif();if(n)terapkanKelas(n);
-  if(['pemain','koleksi','buku','game'].includes(view))return true;
+  if(['pemain','koleksi','game'].includes(view))return true;
   if(!wajibPilihKelas())return false;
   const goal=['materi','bab','kuis','hasil'].includes(view)?nomorKelas(g):null;
   if(!goal||n===goal)return true;

@@ -46,17 +46,8 @@ function integrateUploads(catalog){
   }
   return result;
 }
-function subjectQuestionCount(items){
-  const packs=new Set(items.flatMap(t=>t.uploads||[]));
-  return items.reduce((n,t)=>n+t.questions.length,0)+[...packs].reduce((n,p)=>n+p.count,0);
-}
 function legacySubjectLink(pack){
   return '#materi/'+pack.grade+'/'+semester+'/'+subjectId(uploadTitles(pack)[0]);
-}
-function chapterQuestionText(t){
-  if(!t.uploads?.length)return t.questions.length+' soal';
-  const total=t.uploads.reduce((n,p)=>n+p.count,0).toLocaleString('id-ID');
-  return (t.uploadOnly?'':t.questions.length+' soal materi · ')+total+' soal pengayaan lintas semester';
 }
 const topicNoise=new Set(['dan','atau','yang','dalam','dengan','untuk','dari','pada','soal','kasus','materi','secara','memahami','menjelaskan','sederhana','membaca','informasi','mengenal','tepat','menganalisis','kalimat','tingkat']);
 function topicTerms(text){
