@@ -10,8 +10,8 @@ function tab(storage=new Map()){
 }
 test('pelajaran, kuis dan alamat tak dikenal meminta pilihan, sedangkan koleksi dan pemulihan tetap terbuka',()=>{
   const c=tab();for(const view of ['belajar','materi','kuis','hasil','tidak-ada'])assert.equal(c.kelasSesuaiRute(view,4),false);
-  assert.equal((c.main.innerHTML.match(/data-pilih-kelas=/g)||[]).length,14);assert.match(c.main.innerHTML,/href="#pemain"/);
-  for(const view of ['pemain','koleksi'])assert.equal(c.kelasSesuaiRute(view),true);
+  assert.equal((c.main.innerHTML.match(/data-pilih-kelas=/g)||[]).length,14);assert.match(c.main.innerHTML,/href="#pulihkan"/);
+  for(const view of ['pemain','pulihkan','koleksi'])assert.equal(c.kelasSesuaiRute(view),true);
 });
 test('kelas pulih saat tab dimuat ulang, berganti per profil, dan tujuan kuis beda kelas perlu pilihan sadar',()=>{
   const session=new Map(),a=tab(session);a.catatPilihanKelas('4');

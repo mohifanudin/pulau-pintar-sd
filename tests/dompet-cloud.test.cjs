@@ -22,9 +22,10 @@ test('Turso menjaga ambang 100, konversi 25, pemulihan, dan kuitansi transaksi',
     const data=read?q.all(...params):[];const changes=read?0:q.run(...params).changes;
     return Response.json({results:[{type:'ok',response:{result:{rows:data.map(r=>r.map(value=>({value:String(value)}))),affected_row_count:changes}}}]});
   };
+  const pass='T'.repeat(43),passHash=require('node:crypto').createHash('sha256').update(pass).digest('hex');
   async function post(route,data,secret='1'.repeat(64)){
     const req=new Request('https://api.test/'+route,{method:'POST',headers:{Origin:'https://mohifanudin.github.io',Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify(data)});
-    const res=await worker.fetch(req,{TURSO_URL:'https://test.local',TURSO_TOKEN:'test'});return [res.status,await res.json()];
+    const res=await worker.fetch(req,{TURSO_URL:'https://test.local',TURSO_TOKEN:'test',PARK_PASS_SHA256:passHash});return [res.status,await res.json()];
   }
   try{
     assert.equal((await post('pulih',{}))[0],404);
@@ -51,6 +52,18 @@ test('Turso menjaga ambang 100, konversi 25, pemulihan, dan kuitansi transaksi',
     }
     stageState=(await post('progres',{}))[1];assert.equal(stageState.stages.puzzle,100);assert.equal(stageState.completed.puzzle,10);
     assert.equal((await post('progres',{stages:[['puzzle',101]]}))[0],400);
+    const visitor='3'.repeat(64);
+    const visit=(route,data)=>post(route,data,visitor);
+    await visit('pemain',{name:'Pemain Undangan'});await visit('dompet',{seed:0});
+    assert.equal((await visit('progres',{parkEntry:'Z'.repeat(43)}))[0],403);
+    assert.equal((await visit('progres',{parkEntry:pass,stages:[['kata',2]]}))[1].stages.kata,undefined);
+    assert.equal((await visit('progres',{parkEntry:pass,stages:[['kata',1]]}))[1].stages.kata,1);
+    assert.equal((await visit('progres',{}))[0],403);
+    const empty=(await visit('dompet',{rescue:crypto.randomUUID(),parkEntry:pass}))[1];
+    assert.equal(empty.spent,false);assert.equal(empty.unlocked,false);assert.equal(empty.balance,0);
+    await visit('dompet',{awards:[[crypto.randomUUID(),25]]});
+    const paid=(await visit('dompet',{rescue:crypto.randomUUID(),parkEntry:pass}))[1];
+    assert.equal(paid.spent,true);assert.equal(paid.balance,0);assert.equal(paid.unlocked,false);
     const rev=w.revision;w=(await post('dompet',{seed:50,awards:[[id,70],[id,100]]}))[1];assert.equal(w.revision,rev);
     await Promise.all([post('dompet',{rescue:debit}),post('dompet',{rescue:debit})]);
     w=(await post('pulih',{}))[1];assert.deepEqual([w.balance,w.lives,w.unlocked,w.name],[75,3,true,'Anak Uji']);

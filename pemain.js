@@ -28,7 +28,9 @@ function selectPlayer(p) {
 function nameKey(){
   return [...crypto.getRandomValues(new Uint8Array(32))].map(n=>n.toString(16).padStart(2,'0')).join('');
 }
+function parkEntry(){return document.querySelector('meta[name="park-entry"]')?.content||'';}
 async function remote(p,path,payload) {
+  if((path==='/progres'||(path==='/dompet'&&payload.rescue))&&parkEntry())payload={...payload,parkEntry:parkEntry()};
   const controller=new AbortController();
   const stop=setTimeout(()=>controller.abort(),8500);
   try{
@@ -47,8 +49,8 @@ function pendingJobs(p){
   return [...entries];
 }
 function playerStatus(p){
-  if(!p)return 'Tamu · simpan kode pemain untuk membawa dompet ke HP lain.';
-  if(syncing.has(p.key))return 'Menyimpan ke Turso…';
+  if(!p)return 'Kode pemain dapat membawa bintang dan progres game ke HP lain.';
+  if(syncing.has(p.key))return 'Menyimpan hasil…';
   const pending=pendingJobs(p).length;
   if(!p.remote || pending)return 'Tersimpan di perangkat ini. '+(pending?pending+' hasil menunggu dikirim ke Turso.':'Nama menunggu dikirim ke Turso.');
   return 'Nama dan hasil yang sudah dimainkan tersimpan di Turso.';
@@ -84,18 +86,22 @@ function queueScore(t,value){
   syncPlayer(player);
 }
 function playerView(){
+  if(location.hash==='#pulihkan'){
+    main.innerHTML='<div class="inner">'+back('#pemain','Profil pemain')+'<section class="sheet"><h1>Pulihkan pemain</h1>'+transferPanel(true)+'</section></div>';
+    return;
+  }
   main.innerHTML='<div class="inner">'+back('#belajar','Ruang belajar')+'<section class="sheet"><h1>Nama pemain</h1>'+
-    '<p class="intro">Gunakan nama panggilan untuk menyimpan hasil kuismu di Turso. Kamu juga bisa bermain sebagai tamu.</p>'+
-    '<form id="profile-form" class="player-form"><label for="nickname">Nama panggilan</label><div><input id="nickname" name="nickname" maxlength="32" autocomplete="off" placeholder="Contoh: Bintang" required><button class="bigbtn" type="submit">Gunakan nama</button></div><p role="alert" id="profile-error"></p></form>'+
+    '<p class="intro">Pilih nama panggilan untuk profilmu. Setiap profil memiliki bintang dan progres sendiri.</p>'+
+    '<form id="profile-form" class="player-form"><label for="nickname">Nama panggilan</label><div><input id="nickname" name="nickname" aria-describedby="profile-error" maxlength="32" autocomplete="off" placeholder="Contoh: Bintang" required><button class="bigbtn" type="submit">Gunakan nama</button></div><p role="alert" id="profile-error"></p></form>'+
     '<div class="profile-box"><b>'+esc(player?'Sedang bermain sebagai '+player.name:'Sedang bermain sebagai tamu')+'</b><p>'+statusHtml()+'</p><div class="actions">'+btn(profileReturn.startsWith('#bab/')?'Kembali ke materi':'Pilih pelajaran',profileReturn)+
-    (player?'<button type="button" class="textbtn" data-retry-sync>Kirim ulang data tertunda</button><button type="button" class="textbtn" data-history>Lihat riwayat Turso</button>':'')+'</div><div id="cloud-history" aria-live="polite"></div></div>'+
+    (player?'<button type="button" class="textbtn" data-retry-sync>Kirim ulang data tertunda</button><button type="button" class="textbtn" data-history>Lihat riwayat kuis</button>':'')+'</div><div id="cloud-history" aria-live="polite"></div></div>'+
     (players.length?'<div class="profile-list"><h2>Pemain di perangkat ini</h2>'+players.map((p,i)=>'<button type="button" data-switch-player="'+i+'" aria-pressed="'+(p.key===player?.key)+'">'+esc(p.name)+'</button>').join('')+'<button type="button" data-guest>Mode tamu</button></div>':'')+transferPanel()+'</section></div>';
 }
 document.addEventListener('submit',e=>{
   if(e.target.id!=='profile-form')return;
   e.preventDefault();
   const name=e.target.elements.nickname.value.trim().normalize('NFC');
-  if(!nicknamePattern.test(name)){document.querySelector('#profile-error').textContent='Gunakan 1–32 huruf, angka, spasi, atau tanda pada nama.';return;}
+  if(!nicknamePattern.test(name)){e.target.elements.nickname.setAttribute('aria-invalid','true');e.target.elements.nickname.focus();document.querySelector('#profile-error').textContent='Gunakan 1–32 huruf, angka, spasi, atau tanda pada nama.';return;}
   let p=players.find(p=>p.name.toLocaleLowerCase('id')===name.toLocaleLowerCase('id'));
   if(!p){p={name,key:nameKey(),remote:false};players.push(p);savePlayers();}
   selectPlayer(p);

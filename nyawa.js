@@ -129,7 +129,7 @@ async function wallet(action){
 function paintWallet(state){
   document.querySelectorAll('[data-star-balance]').forEach(e=>e.textContent=String(state.balance));
   document.querySelectorAll('[data-life-count]').forEach(e=>e.textContent=String(state.lives));
-  document.querySelectorAll('[data-wallet-sync]').forEach(e=>e.textContent=state.pending?'Ada bintang menunggu sinkronisasi.':state.synced?'Saldo tersimpan di Turso.':'Saldo menunggu sinkronisasi.');
+  document.querySelectorAll('[data-wallet-sync]').forEach(e=>e.textContent=state.pending?'Ada bintang menunggu sinkronisasi.':state.synced?'Saldo tersimpan di Turso.':state.balance?'Saldo menunggu sinkronisasi.':'Raih bintang dengan menjawab kuis.');
 }
 function refreshWallet(){
   const u=walletUser();wallet().then(state=>{
@@ -144,6 +144,6 @@ function creditAnswers(t){
   if(count)wallet({attempt:run.walletAttempt,count}).catch(()=>{});
 }
 function lifeSummary(showTransferLink=true){
-  return '<div class="life-summary">'+clay('bintang')+'<b><span data-star-balance>…</span> bintang</b><span>·</span><b><span data-life-count>…</span> nyawa tersedia</b><small>25 bintang = 1 nyawa</small><small data-wallet-sync>Memeriksa saldo…</small>'+(showTransferLink?'<a href="#pemain">Pindah HP</a>':'<button type="button" class="small-action" data-refresh-wallet>Perbarui saldo</button>')+'</div>';
+  return '<div class="life-summary">'+clay('bintang')+'<b><span data-star-balance>…</span> bintang</b><span>·</span><b><span data-life-count>…</span> nyawa tersedia</b><small>25 bintang = 1 nyawa</small><small data-wallet-sync>Memeriksa saldo…</small>'+(showTransferLink?'<a href="#pulihkan">Pindah HP</a>':'<button type="button" class="small-action" data-refresh-wallet>Perbarui saldo</button>')+'</div>';
 }
 globalThis.addEventListener?.('online',()=>{const u=walletUser();if(player||walletCache.get(u.profile.key)?.pending)scheduleWallet({...u,seed:legacyStars()},0);});

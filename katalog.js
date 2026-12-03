@@ -36,29 +36,13 @@ function subjectGroup(t){
   return t.optional?'Pilihan':'Umum';
 }
 function availableTopics(){return topics.filter(t=>t.grade===grade&&t.semester===semester&&!t.mix);}
-let chapterSubject='';
-function chapterDirectory(){
-  const all=availableTopics();
-  const names=[...new Set(all.map(t=>t.subject))].sort((a,b)=>a.localeCompare(b,'id'));
-  if(!names.includes(chapterSubject))chapterSubject='';
-  const visible=all.filter(t=>!chapterSubject||t.subject===chapterSubject);
-  const rows=names.filter(name=>!chapterSubject||name===chapterSubject).map(name=>{
-    const group=visible.filter(t=>t.subject===name);
-    return '<section class="islam-course"><h2>'+esc(name)+'</h2>'+group.map(t=>{
-      return '<a class="book-row" href="'+route('bab',t)+'"><span><b>'+quizText(t.title)+'</b></span>'+icon('right')+'</a>';
-    }).join('')+'</section>';
-  }).join('');
-  main.innerHTML='<div class="inner">'+back('#belajar','Pilih pelajaran')+'<section class="sheet"><h1>Daftar bab dan soal</h1><div class="library-controls">'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+'</div>'+
-    '<label class="pick-grade">Pelajaran<select id="directory-subject"><option value="">Semua pelajaran</option>'+names.map(name=>'<option '+(chapterSubject===name?'selected ':'')+'value="'+esc(name)+'">'+esc(name)+'</option>').join('')+'</select></label>'+
-    '<p class="meta">Kelas '+grade+' · Semester '+semester+'</p>'+rows+'</section></div>';
-}
 function gradeSelect(){
   return '<label class="pick-grade">Jenjang<select data-school-grade>'+[[1,6],[7,9],[10,12]].map(([start,end])=>
     '<optgroup label="'+schoolStage(start)+'">'+Array.from({length:end-start+1},(_,i)=>{const n=start+i;return '<option value="'+n+'" '+(grade===n?'selected':'')+'>'+schoolStage(n)+' · Kelas '+n+'</option>';}).join('')+'</optgroup>').join('')+'<optgroup label="Belajar lanjutan">'+[13,14].map(n=>'<option value="'+n+'" '+(grade===n?'selected':'')+'>'+namaJenjang(n)+'</option>').join('')+'</optgroup></select></label>';
 }
 const subjectArt=[
   [/matematika/i,'hitung','mint'],[/bahasa indonesia/i,'buku','pink'],[/pancasila/i,'bendera','sky'],[/arab/i,'bahasa','aqua'],[/qur|hadis/i,'quran','mint'],[/agama islam/i,'agama','lilac'],
-  [/inggris|mandarin|jepang|korea|jerman|prancis|bahasa/i,'bahasa','lilac'],[/informatika|koding|perangkat lunak/i,'kode','sky'],[/tari/i,'tari','pink'],[/musik/i,'musik','lilac'],[/teater/i,'teater','aqua'],[/seni|prakarya|desain/i,'seni','peach'],[/olahraga|jasmani/i,'olahraga','mint'],[/kimia/i,'kimia','pink'],[/geografi|sosial|sosiologi|antropologi/i,'geografi','sky'],[/muatan lokal/i,'geografi','aqua'],[/sejarah/i,'sejarah','peach'],[/biologi|pertanian/i,'biologi','mint'],[/ekonomi|akuntansi/i,'ekonomi','peach'],[/fisika|alam/i,'sains','aqua'],[/smk/i,'teknik','lilac']
+  [/inggris|mandarin|jepang|korea|jerman|prancis|bahasa/i,'bahasa','lilac'],[/informatika|koding|perangkat lunak/i,'kode','sky'],[/tari/i,'tari','pink'],[/musik/i,'musik','lilac'],[/teater/i,'teater','aqua'],[/seni|prakarya|desain/i,'seni','peach'],[/olahraga|jasmani|pjok/i,'olahraga','mint'],[/kimia/i,'kimia','pink'],[/geografi|sosial|sosiologi|antropologi/i,'geografi','sky'],[/muatan lokal/i,'geografi','aqua'],[/sejarah/i,'sejarah','peach'],[/biologi|pertanian/i,'biologi','mint'],[/ekonomi|akuntansi/i,'ekonomi','peach'],[/fisika|alam/i,'sains','aqua'],[/smk/i,'teknik','lilac']
 ];
 function artFor(title){const hit=subjectArt.find(([pattern])=>pattern.test(title));return hit?hit.slice(1):['buku','sky'];}
 function clay(name,css=''){return '<img class="clay '+css+'" src="'+(name==='bendera'?'bendera.webp':'lencana/'+name+'.webp')+'" alt="" decoding="async">';}
@@ -71,24 +55,25 @@ function subjectCards(){
     byTitle.get(t.subject).push(t);
   }
   const rows=[...byTitle].filter(([name,items])=>(subjectFilter==='Semua'||subjectGroup(items[0])===subjectFilter)&&name.toLocaleLowerCase('id').includes(subjectSearch.toLocaleLowerCase('id').trim()));
-  return '<p class="sr-only" role="status">'+rows.length+' pelajaran ditemukan</p><div class="course-grid">'+rows.map(([title])=>{
+  return '<p class="sr-only" role="status">'+rows.length+' pelajaran ditemukan</p><div class="course-grid">'+rows.map(([title,items])=>{
     const id=subjectId(title),[art,tint]=artFor(title);
-    return '<a class="course tone-'+tint+'" href="'+subjectHref({id})+'"><span class="course-icon" aria-hidden="true">'+clay(art)+'</span><span><b>'+esc(title)+'</b></span></a>';
-  }).join('')+'</div>'+(rows.length?'':'<p class="empty">Belum menemukan pelajarannya? Coba kata lain atau pilih Semua.</p>');
+    return '<a class="course tone-'+tint+'" href="'+(items.length===1?route('bab',items[0]):subjectHref({id}))+'"><span class="course-icon" aria-hidden="true">'+clay(art)+'</span><span><b>'+esc(title)+'</b></span></a>';
+  }).join('')+'</div>'+(rows.length?'':'<div class="empty"><p>Pelajaran yang kamu cari belum ditemukan.</p><button type="button" class="bigbtn light" data-reset-filter>Tampilkan semua pelajaran</button></div>');
 }
 function homeDewasa(){
   const entries=learningTopics.filter(t=>t.grade===grade);
   main.innerHTML='<section class="sheet"><div class="catalog-top"><div><h1>Kuis '+namaJenjang(grade)+'</h1><p>'+(grade===13?'Latih penalaran akademik dan uji kesimpulan dari sebuah kasus.':'Asah kecakapan sehari-hari melalui situasi yang dekat dengan kehidupanmu.')+'</p></div>'+gradeSelect()+'</div><div class="chapter-list">'+entries.map(t=>'<a class="chapter" href="'+route('bab',t)+'"><span class="chapter-mark">'+clay(grade===13?'sains':'buku')+'</span><div><small>Paket '+t.semester+' · '+esc(t.subject)+'</small><h2>'+esc(t.title)+'</h2><p>'+esc(t.summary)+'</p><small>3 level</small></div>'+icon('right')+'</a>').join('')+'</div></section>';
 }
 function home(){
-  if(grade>12){homeDewasa();return;}
+  if(grade>12){homeDewasa();showResume();return;}
   const groups=[...new Set(availableTopics().map(subjectGroup))];
   if(subjectFilter!=='Semua'&&!groups.includes(subjectFilter))subjectFilter='Semua';
   const mixed='#bab/'+grade+'/'+semester+'/kuis-campuran/1';
-  main.innerHTML='<section class="launch-hero"><div class="launch-copy"><div class="orbit-chip">'+clay('roket')+' Arena kuis</div><h1>Main kuis,<br><em>raih bintang!</em></h1><p>Pecahkan teka-teki pelajaranmu atau coba kejutan dari beberapa pelajaran sekaligus.</p><div class="launch-actions"><button class="bigbtn" data-catalog>Pilih pelajaran</button><a class="mix-btn" href="#game">'+clay('game')+' Taman Game</a></div></div><div class="launch-picture"><img src="misi-angkasa.webp" alt="Maskot Pulau Pintar meluncur bersama dua bintang dengan roket koral." fetchpriority="high"></div></section>'+
+  main.innerHTML='<section class="launch-hero"><div class="launch-copy"><h1>Main kuis, <br><em>raih bintang!</em></h1><p>Pecahkan teka-teki pelajaranmu atau coba kejutan dari beberapa pelajaran sekaligus.</p><div class="launch-actions"><button class="bigbtn" data-catalog>Pilih pelajaran</button><a class="mix-btn" href="#game">'+clay('game')+' Taman Game</a></div></div><div class="launch-picture"><img src="misi-angkasa.webp" alt="Maskot Pulau Pintar meluncur bersama dua bintang dengan roket koral." fetchpriority="high"></div></section>'+
     '<section id="pilihan-pelajaran" class="catalog-section" aria-labelledby="catalog-title"><div class="catalog-top"><div><h2 tabindex="-1" id="catalog-title">Pilih pelajaran</h2><p>'+schoolStage(grade)+' · Kelas '+grade+' · Semester '+semester+'</p></div><div class="catalog-pickers">'+gradeSelect()+switcher('semester',[1,2],semester,'Semester')+'</div></div>'+
     '<div class="catalog-tools"><div class="filter-chips">'+['Semua',...groups].map(g=>'<button type="button" data-filter="'+esc(g)+'" aria-pressed="'+(g===subjectFilter)+'">'+esc(g)+'</button>').join('')+'</div><label class="search-wrap"><span class="sr-only">Cari pelajaran</span>'+icon('search')+'<input type="search" id="filter-subject" class="search-box" placeholder="Cari pelajaran" value="'+esc(subjectSearch)+'"></label></div><div id="course-results">'+subjectCards()+'</div></section>'+
-    '<section class="more-places"><h2>Jelajah lainnya</h2><div class="portal-grid">'+[[mixed,'cup','Kuis campuran'],['#daftar-bab','book','Daftar bab dan soal'],['#islam','pack','Ruang belajar Islam'],['#daerah','planet','Jelajah daerah Indonesia']].map(([url,art,name])=>'<a href="'+url+'">'+sprite(art)+name+'</a>').join('')+'</div></section>';
+    '<section class="more-places"><h2>Jelajah lainnya</h2><div class="portal-grid">'+[[mixed,'cup','Kuis campuran'],['#islam','pack','Ruang belajar Islam'],['#daerah','planet','Jelajah daerah Indonesia']].map(([url,art,name])=>'<a href="'+url+'">'+sprite(art)+name+'</a>').join('')+'</div></section>';
+  showResume();
 }
 function makeMixed(all){
   const rounds=[];
@@ -156,10 +141,9 @@ function studySource(t){
   return html.length?'<p class="source-links">'+html.join(' · ')+'</p>':'';
 }
 document.addEventListener('change',e=>{
-  if(e.target.id==='directory-subject'){chapterSubject=e.target.value;chapterDirectory();main.querySelector('#directory-subject').focus({preventScroll:true});return;}
   if(!e.target.matches('[data-school-grade]'))return;
   grade=Number(e.target.value);save('localStorage','grade',grade);subjectSearch='';subjectFilter='Semua';
-  if(grade>12)home();else if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else if(location.hash==='#daftar-bab')chapterDirectory();else home();
+  if(grade>12)home();else if(location.hash==='#daerah')regionPage();else if(location.hash==='#islam')islamPage();else home();
   main.querySelector('[data-school-grade]')?.focus();
 });
 document.addEventListener('input',e=>{
@@ -167,7 +151,8 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.hasAttribute('data-catalog')){const title=main.querySelector('#catalog-title');title.focus({preventScroll:true});title.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}
+  if(b.hasAttribute('data-catalog')){focusCatalog();return;}
+  if(b.hasAttribute('data-reset-filter')){subjectSearch='';subjectFilter='Semua';home();main.querySelector('#filter-subject')?.focus();return;}
   if(b.dataset.filter){subjectFilter=b.dataset.filter;home();main.querySelector('[data-filter][aria-pressed=true]')?.focus({preventScroll:true});}
 });
 
@@ -182,4 +167,16 @@ function readingNotes(t){
   if(!t.submaterials?.length)return '';
   return '<details class="skill-list reading-notes"><summary>Baca penjelasan per submateri</summary>'+t.submaterials.map(m=>
     '<article><h3>'+quizText(m.title)+'</h3><p>'+quizText(m.summary)+'</p>'+(nonBookSource(m)?'<a href="'+esc(m.sourceUrl)+'" target="_blank" rel="noopener">'+esc(m.sourceTitle||'Sumber materi')+'</a>':'')+'</article>').join('')+'</details>';
+}
+
+function focusCatalog(){
+  const title=main.querySelector('#catalog-title');
+  if(title){title.focus({preventScroll:true});title.scrollIntoView({block:'start'});}
+}
+function showResume(){
+  if(!run||run.done||typeof run.key!=='string')return;
+  const t=resolveTopic(run.key);
+  if(!t||t.grade!==grade||!validRun(t))return;
+  const expired=Date.now()>=run.deadline&&!run.lastAnsweredAt;
+  main.insertAdjacentHTML('afterbegin','<a class="resume-course" href="'+route('kuis',t)+'">'+clay('waktu')+'<span><b>'+(expired?'Lihat hasil kuismu':'Lanjutkan kuismu')+'</b><small>'+esc(t.title)+' · Level '+run.level+'</small></span>'+icon('right')+'</a>');
 }

@@ -19,6 +19,11 @@ async function execSql(env, sql, values) {
 }
 // Monotonic award updates and unique rescue receipts are applied by Turso triggers
 // in the same transaction as the ledger insertion (see dompet.sql).
+async function validParkEntry(env,value){
+  if(typeof value!=='string'||value.length!==43||!env.PARK_PASS_SHA256)return false;
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('')===env.PARK_PASS_SHA256;
+}
 async function cloudWallet(env,id,data,restore) {
   const {seed,awards=[],rescue}=data;
   if(seed!==undefined&&(!Number.isSafeInteger(seed)||seed<0||seed>10000000)||
@@ -39,9 +44,10 @@ async function cloudWallet(env,id,data,restore) {
         WHERE excluded.points>quiz_wallet_awards.points`,[JSON.stringify(awards),id]);
     }
     if(rescue){
+      const permitted=await validParkEntry(env,data.parkEntry);
       await execSql(env,`INSERT INTO quiz_wallet_rescues(player_key,rescue)
-        SELECT player_key,? FROM quiz_wallets WHERE player_key=? AND stars>=25 AND park_open=1
-        ON CONFLICT(player_key,rescue) DO NOTHING`,[rescue,id]);
+        SELECT player_key,? FROM quiz_wallets WHERE player_key=? AND stars>=25 AND (park_open=1 OR ?=1)
+        ON CONFLICT(player_key,rescue) DO NOTHING`,[rescue,id,Number(permitted)]);
     }
   }
   const result=await execSql(env,`SELECT p.nickname,w.stars,w.lives,w.park_open,w.revision,
@@ -52,11 +58,12 @@ async function cloudWallet(env,id,data,restore) {
   return [200,{ok:true,name,balance:Number(stars),lives:Number(lives),unlocked:Number(unlocked)===1,
     revision:Number(revision),spent:Number(used)===1}];
 }
-async function gameProgress(env,id,{wins=[],stages=[]}){
+async function gameProgress(env,id,{wins=[],stages=[],parkEntry}){
   if(!Array.isArray(wins)||wins.length>80||!wins.every(pair=>Array.isArray(pair)&&pair.length===2&&
     games.has(pair[0])&&Number.isInteger(pair[1])&&pair[1]>=1&&pair[1]<=10))return [400,{ok:false}];
   if(!Array.isArray(stages)||stages.length>80||!stages.every(pair=>Array.isArray(pair)&&pair.length===2&&
     games.has(pair[0])&&Number.isInteger(pair[1])&&pair[1]>=1&&pair[1]<=100))return [400,{ok:false}];
+  const permitted=Number(await validParkEntry(env,parkEntry));
   if(wins.length){
     // A single statement advances only across an unbroken chain of reported wins.
     await execSql(env,`WITH RECURSIVE won(game,lv) AS (
@@ -64,14 +71,14 @@ async function gameProgress(env,id,{wins=[],stages=[]}){
       ), available(game,lv) AS (
         SELECT names.game,COALESCE(p.completed,0) FROM (SELECT DISTINCT game FROM won) names
         LEFT JOIN game_progress p ON p.player_key=? AND p.game=names.game
-        WHERE EXISTS(SELECT 1 FROM quiz_wallets WHERE player_key=? AND park_open=1)
+        WHERE EXISTS(SELECT 1 FROM quiz_wallets WHERE player_key=? AND (park_open=1 OR ?=1))
         UNION ALL
         SELECT won.game,won.lv FROM won JOIN available a ON a.game=won.game AND won.lv=a.lv+1
       )
       INSERT INTO game_progress(player_key,game,completed)
       SELECT ?,game,MAX(lv) FROM available GROUP BY game HAVING MAX(lv)>0
       ON CONFLICT(player_key,game) DO UPDATE SET completed=excluded.completed
-      WHERE excluded.completed>game_progress.completed`,[JSON.stringify(wins),id,id,id]);
+      WHERE excluded.completed>game_progress.completed`,[JSON.stringify(wins),id,id,permitted,id]);
   }
   // Existing whole-level wins and newer per-level stage counts share the same table.
   const progressRows=`SELECT CASE WHEN instr(game,'/')=0 THEN game ELSE substr(game,1,instr(game,'/')-1) END AS name,
@@ -82,15 +89,15 @@ async function gameProgress(env,id,{wins=[],stages=[]}){
       SELECT DISTINCT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?)
     ), chain(name,n) AS (
       SELECT names.name,COALESCE(MAX(saved.n),0) FROM (SELECT DISTINCT name FROM wins) names
-      LEFT JOIN saved USING(name) WHERE EXISTS(SELECT 1 FROM quiz_wallets WHERE player_key=? AND park_open=1)
+      LEFT JOIN saved USING(name) WHERE EXISTS(SELECT 1 FROM quiz_wallets WHERE player_key=? AND (park_open=1 OR ?=1))
       GROUP BY names.name UNION ALL SELECT w.name,w.n FROM wins w JOIN chain c ON c.name=w.name AND w.n=c.n+1
     ) INSERT INTO game_progress(player_key,game,completed)
     SELECT ?,name||'/'||((n-1)/10+1),MAX((n-1)%10+1) FROM chain WHERE n>0 GROUP BY name,(n-1)/10
-    ON CONFLICT(player_key,game) DO UPDATE SET completed=MAX(game_progress.completed,excluded.completed)`,[id,JSON.stringify(stages),id,id]);
+    ON CONFLICT(player_key,game) DO UPDATE SET completed=MAX(game_progress.completed,excluded.completed)`,[id,JSON.stringify(stages),id,permitted,id]);
   }
   const result=await execSql(env,`WITH saved AS (${progressRows}), tops AS (SELECT name,MAX(n) n FROM saved GROUP BY name)
     SELECT park_open,(SELECT json_group_object(name,n) FROM tops) FROM quiz_wallets WHERE player_key=?`,[id,id]);
-  if(!result.rows.length||Number(result.rows[0][0].value)!==1)return [403,{ok:false}];
+  if(!result.rows.length||(!permitted&&Number(result.rows[0][0].value)!==1))return [403,{ok:false}];
   const progress=JSON.parse(result.rows[0][1].value);
   const completed=Object.fromEntries(Object.entries(progress).map(([g,n])=>[g,Math.floor(n/10)]));
   return [200,{ok:true,completed,stages:progress}];

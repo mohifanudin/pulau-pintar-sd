@@ -5,5 +5,5 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": {"enabled": false},
-  "vars": {"TURSO_URL": "https://pulau-pintar-mohifanudin.aws-ap-southeast-1.turso.io"}
+  "vars": {"PARK_PASS_SHA256":"2faed0af260f585235b94e2384999d6dfd60dd25b39375474fb2c4e492bb4b91","TURSO_URL": "https://pulau-pintar-mohifanudin.aws-ap-southeast-1.turso.io"}
 }
